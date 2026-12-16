@@ -52,3 +52,14 @@ form{display:grid;gap:20px}dialog::backdrop{background:#16112588}
 #tasks button:disabled{opacity:.4;cursor:default}
 #tasks .item:last-child{border:0}
 #plan{max-width:145px}
+#settings{width:auto;border-radius:12px;font:600 14px 'DM Sans',sans-serif;padding:0 12px}
+#hero h1{max-width:59%;overflow-wrap:anywhere}
+dialog{width:min(92vw,420px);padding:24px}
+dialog label{display:grid;gap:6px;font-size:14px;font-weight:600;min-width:0}
+dialog input,dialog select{width:100%;min-width:0;font-size:16px;cursor:auto}
+dialog fieldset{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0;border:0;padding:0;min-width:0}
+dialog legend{margin-bottom:10px;font-weight:700}
+#save{background:var(--hero)}
+#error{color:var(--accent);font-size:14px}
+#error:empty{display:none}
+@media(max-width:620px){header{flex-wrap:wrap;height:auto;margin:16px 0 10px}#status{order:5;width:100%;max-width:none;text-align:right}#settings{padding:0 8px}#hero h1{font-size:clamp(24px,7vw,36px)}}

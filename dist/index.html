@@ -1,12 +1,25 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Forceboard · Codeforces progress</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=DM+Mono&display=swap">
 <link rel="stylesheet" href="style.css">
-<header><strong><i></i>Forceboard</strong><span id="status" role="status"></span><button id="refresh" aria-label="Refresh Codeforces">↻</button><button id="theme" aria-label="Toggle dark mode">☾</button></header>
+<header><strong><i></i>Forceboard</strong><span id="status" role="status"></span><button id="settings">Settings</button><button id="refresh" aria-label="Refresh Codeforces">↻</button><button id="theme" aria-label="Toggle dark mode">☾</button></header>
 <main>
-<section id="hero"><div class="tag">CODEFORCES PROFILE</div><h1><a id="handle" href="https://codeforces.com/profile/msaimanish">msaimanish</a></h1><div id="bio"></div><div id="stats"></div><img src="buddy.svg" alt=""></section>
+<section id="hero"><div class="tag">CODEFORCES PROFILE</div><h1><a id="handle"></a></h1><div id="bio"></div><div id="stats"></div><img src="buddy.svg" alt=""></section>
 <section><div class="row"><h2>Solve activity</h2><select id="period" aria-label="Activity period"><option value="365">Last 12 months</option><option value="90">Last 90 days</option><option value="30">Last 30 days</option></select></div>
 <div id="scroll"><div id="grid"></div></div><div class="row"><small id="summary"></small><small id="legend">Less <b></b><b></b><b></b><b></b><b></b> More</small></div></section>
 <div class="columns"><section><div class="row"><h2>Practice list</h2><input type="date" id="plan" aria-label="Checklist date"></div><div class="row meta"><span id="source"></span><span id="count"></span></div><progress id="bar"></progress><div id="tasks"></div></section>
 <section id="log"><div class="row"><h2>Daily log</h2><input type="date" id="date" aria-label="View day"></div><div id="daily"></div><button id="more">Show earlier days</button></section></div>
-<footer>India time · First accepted solutions only <a href="https://github.com/msaimanish/forceboard">GitHub</a></footer></main>
-<script src="seed.js"></script><script src="app.js"></script></html>
+<footer><span id="zone"></span> · First accepted solutions only <a href="https://github.com/msaimanish/forceboard">GitHub</a></footer></main>
+<dialog id="preferences" aria-labelledby="heading"><form id="options">
+<h2 id="heading">Settings</h2>
+<label>Codeforces handle<input required id="username" autocomplete="off" autocapitalize="none" spellcheck="false" pattern="[A-Za-z0-9_.\-]+" maxlength="24"></label>
+<fieldset><legend>Daily goals</legend>
+<label>Easy<input type="number" min="0" max="999" required></label>
+<label>Medium<input type="number" min="0" max="999" required></label>
+<label>Hard<input type="number" min="0" max="999" required></label>
+</fieldset>
+<label>Time zone<select id="timezone"><option value="local">Device time</option><option value="Asia/Kolkata">India time</option></select></label>
+<small>Saved in this browser only.</small>
+<div role="status" id="error"></div>
+<div class="row"><button type="button" id="cancel">Cancel</button><button id="save">Save changes</button></div>
+</form></dialog>
+<script src="config.js"></script><script src="app.js"></script></html>
