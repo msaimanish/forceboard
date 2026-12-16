@@ -99,6 +99,7 @@ function chart(){
  $('scroll').scrollLeft=previousScroll??$('scroll').scrollWidth
 }
 function choose(d,scroll){
+ $('daily').scrollTop=0
  selected=logStart=d===today?'':d;limit=7;list()
  chart();log()
  if(scroll)$('practice').scrollIntoView({behavior:'smooth',block:'nearest'})
@@ -123,7 +124,13 @@ $('daily').addEventListener('toggle',e=>{
  selected=row.dataset.day===today?'':row.dataset.day
  chart();list()
 },true)
-$('more').onclick=()=>{limit+=7;log()}
+$('more').onclick=()=>{
+ const panel=$('daily')
+ const previousHeight=panel.scrollHeight
+ limit+=7
+ log()
+ panel.scrollTop=previousHeight-36
+}
 function difficulty(rating){
  if(rating>=800 && rating<1100)return 0
  if(rating>=1100 && rating<1500)return 1
@@ -266,7 +273,7 @@ async function sync(changes){
   goals=changes.goals;timezone=changes.timezone
   store[prefs(handle)]=JSON.stringify({goals,timezone})
   store.activeHandle=handle
-  selected=logStart='';limit=7
+  selected=logStart='';limit=7;$('daily').scrollTop=0
   dialog.close()
  }
  data={user,subs,time:Date.now()};render()
