@@ -8,13 +8,14 @@
 <div id="visual">
 <div class="visualBar">
 <div class="switcher"><button id="prevStructure" aria-label="Previous structure">‹</button><select id="quickStructure" aria-label="Data structure"></select><button id="nextStructure" aria-label="Next structure">›</button></div>
-<label class="cycleControl">Auto-cycle<select id="cycle" aria-label="Auto-cycle interval"><option value="0">Off</option><option value="10">10 s</option><option value="20">20 s</option><option value="30">30 s</option><option value="60">60 s</option></select></label>
+<div class="cycleGroup"><label class="cycleControl">Auto-cycle<select id="cycle" aria-label="Auto-cycle interval"><option value="0">Off</option><option value="10">10 s</option><option value="20">20 s</option><option value="30">30 s</option><option value="60">60 s</option></select></label><button id="chooseCycle" aria-label="Choose auto-cycle structures" title="Choose auto-cycle structures"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 5h3m5 0h8M2 15h8m5 0h3"/><circle cx="7.5" cy="5" r="2.5"/><circle cx="12.5" cy="15" r="2.5"/></svg></button></div>
 </div>
 <div id="cycleTrack" hidden><div id="cycleFill"></div></div>
 <div class="row graphTitle"><span id="structureTitle" hidden>Graph traversal</span><span id="route" aria-live="polite">Drag to rotate · Pick a node</span></div>
 <canvas id="network" tabindex="0" aria-label="3D graph. Drag or use arrow keys to rotate. Select a starting node with keys 1 through 9."></canvas>
 <div class="controls"><select id="algorithm" aria-label="Algorithm"><option>BFS</option><option>DFS</option></select><button id="run">Run</button><button id="undo" aria-label="Step back" title="Step back">↶</button><button id="step">Step</button><select id="speed" aria-label="Playback speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select><button id="reverse" hidden>Reverse</button><button id="resetGraph">Reset</button></div>
 </div></section>
+<section id="challenge"><div><div class="tag">Daily problem</div><h2 id="dailyName">Checking your solves…</h2></div><div id="dailyAction"></div></section>
 <section id="activity"><div class="row"><h2>Solve activity</h2><button id="insights">Insights</button><select id="period" aria-label="Activity period"><option value="365">Last 12 months</option><option value="90">Last 90 days</option><option value="30">Last 30 days</option></select></div>
 <div class="activityBody"><div id="scroll"><div id="grid"></div></div>
 <div class="chartInfo"><div id="summary"></div>
@@ -25,6 +26,15 @@
 <div id="week" role="group" aria-label="Daily solves by difficulty"></div></div></section>
 <section id="log"><div class="row"><h2>Daily log</h2><input type="date" id="date" aria-label="View day"></div><div id="daily" tabindex="0" role="region" aria-label="Daily solves"></div><button id="more">Show earlier days</button></section></div>
 <footer><span id="zone"></span> · First accepted solutions only <a href="https://github.com/msaimanish/forceboard">GitHub</a></footer></main>
+<dialog id="rotation" aria-labelledby="rotationTitle"><form id="rotationForm">
+<h2 id="rotationTitle">Auto-cycle structures</h2>
+<small>Choose which structures play automatically. You can still select any structure manually.</small>
+<div class="row"><button type="button" id="checkAll">Select all</button><button type="button" id="clearAll">Clear all</button></div>
+<div id="modeList"></div>
+<label>Auto-cycle interval<select id="rotateInterval"></select></label>
+<div id="cycleError" role="alert"></div>
+<div class="row"><button type="button" id="cancelRotation">Cancel</button><button id="saveRotation">Save selection</button></div>
+</form></dialog>
 <dialog id="report" aria-labelledby="reportTitle">
 <div class="row"><h2 id="reportTitle">Practice insights</h2><button id="closeReport">Close</button></div>
 <small id="reportDates"></small>
@@ -50,8 +60,8 @@
 <label>Time zone<select id="timezone"><option value="local">Device time</option><option value="Asia/Kolkata">India time</option></select></label>
 <div class="pair"><label>Default chart<select id="range"><option value="auto">Automatic</option><option value="30">30 days</option><option value="90">90 days</option><option value="365">12 months</option></select></label>
 <label>Auto-refresh<select id="interval"><option value="1">1 minute</option><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="0">Manual</option></select></label></div>
-<label>3D visualization<select id="structure"><option value="graph">Graph</option><option value="tree">Binary tree</option><option value="heap">Binary heap</option><option value="stack">Stack</option><option value="queue">Queue</option><option value="list">Linked list</option></select></label>
-<div class="pair"><label class="check"><input type="checkbox" id="graphic"> Show 3D view</label><label class="check"><input type="checkbox" id="spin"> Auto-rotate</label></div>
+<label>3D visualization<select id="structure"><option value="graph">Graph</option><option value="tree">Binary tree</option><option value="heap">Binary heap</option><option value="stack">Stack</option><option value="queue">Queue</option><option value="list">Linked list</option><option value="trie">Trie</option><option value="segment">Segment tree</option><option value="avl">AVL tree</option></select></label>
+<button id="settingsCycle" type="button">Choose auto-cycle structures</button><div class="pair"><label class="check"><input type="checkbox" id="graphic"> Show 3D view</label><label class="check"><input type="checkbox" id="spin"> Auto-rotate</label></div>
 <small>Saved in this browser only.</small>
 <div role="status" id="error"></div>
 <div class="row"><button type="button" id="cancel">Cancel</button><button id="save">Save changes</button></div>

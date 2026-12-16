@@ -12,7 +12,7 @@ function setup(){
   requestAnimationFrame:()=>1,view:{structure:'graph',graphic:true,spin:true},matchMedia:()=>({addEventListener(){}})}
  context.window=context
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../dist/graph.js'),'utf8'),context)
- return {elements,configure:context.configureStructure,advance(ms){for(let i=0;i<ms;i+=100){now+=100;pulse()}}}
+ return {elements,configure:context.configureStructure,view:context.view,advance(ms){for(let i=0;i<ms;i+=100){now+=100;pulse()}}}
 }
 test('graph traversal visits every vertex once from any start',()=>{
  const {elements}=setup()
@@ -80,7 +80,7 @@ test('stack, queue and linked list preserve their removal order',()=>{
 test('dashboard selection wraps, cycles and respects pause and step back',()=>{
  const {elements,advance}=setup()
  elements.prevStructure.onclick()
- assert.equal(elements.quickStructure.value,'list')
+ assert.equal(elements.quickStructure.value,'avl')
  elements.nextStructure.onclick()
  assert.equal(elements.quickStructure.value,'graph')
  elements.cycle.value='10'
@@ -100,4 +100,40 @@ test('dashboard selection wraps, cycles and respects pause and step back',()=>{
  elements.cycle.onchange()
  advance(65000)
  assert.equal(elements.quickStructure.value,'heap')
+})
+test('trie misses, prefixes, sums, and four AVL rotation cases',()=>{
+ const {elements,configure}=setup()
+ function play(structure,algorithm){
+  configure({structure})
+  elements.algorithm.value=algorithm
+  elements.algorithm.onchange()
+  let steps=0
+  while(elements.run.textContent!=='Replay'){
+   elements.step.onclick()
+   assert.ok(++steps<10)
+  }
+  return elements.route.textContent
+ }
+ assert.match(play('trie','DOG'),/Found/)
+ assert.match(play('trie','CA'),/Prefix only/)
+ assert.match(play('trie','CAP'),/Not found/)
+ for(const [range,sum] of [['2, 4',15],['1, 2',7],['2, 3',8],['1, 4',17]]){
+  assert.equal(play('segment','Sum ['+range+']'),'Sum ['+range+'] = '+sum)
+ }
+ for(const kind of ['LL','RR','LR','RL']){
+  assert.equal(play('avl',kind+' rotation'),'Rotate '+(kind[0]==='L'?'right':'left')+' · Balanced')
+  elements.undo.onclick()
+  assert.doesNotMatch(elements.route.textContent,/Balanced/)
+ }
+})
+test('cycle inclusion affects automatic switching only',()=>{
+ const {elements,configure,advance,view}=setup()
+ Object.assign(view,{cycle:10,included:['trie','avl']})
+ configure(view)
+ advance(10200)
+ assert.equal(elements.quickStructure.value,'trie')
+ advance(10200)
+ assert.equal(elements.quickStructure.value,'avl')
+ elements.prevStructure.onclick()
+ assert.equal(elements.quickStructure.value,'segment')
 })

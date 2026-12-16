@@ -8,6 +8,9 @@
  const treePoints=[[0,-65,0],[-83,-6,-16],[83,-6,16],[-130,59,18],[-39,59,-18],[39,59,-18],[130,59,18]]
  const treeEdges=treePoints.slice(1).map((_,i)=>[Math.floor(i/2),i+1])
  const modes={
+  trie:{title:'Trie',algorithms:['CAT','CAR','DOG','DOT','CA','CAP'],demo:trieDemo},
+  segment:{title:'Segment tree',algorithms:['Sum [2, 4]','Sum [1, 2]','Sum [2, 3]','Sum [1, 4]'],demo:segmentDemo},
+  avl:{title:'AVL tree',algorithms:['LL rotation','RR rotation','LR rotation','RL rotation'],demo:avlDemo},
   stack:{title:'Stack · LIFO',actions:['Push','Pop']},
   queue:{title:'Queue · FIFO',actions:['Enqueue','Dequeue']},
   list:{title:'Linked list',actions:['Append','Remove head']},
@@ -20,7 +23,7 @@
  let scale=1,drag,hover=false,holdUntil=0,frame=0,lastTime=0,visible=true
  let yaw=0,pitch=.15,projected=[],order=[],parents=[],visited=0,start=0,timer=null
  let phase=0
- const sequenceOfModes=['graph','tree','heap','stack','queue','list']
+ const sequenceOfModes=['graph','tree','heap','stack','queue','list','trie','segment','avl']
  const quick=el('quickStructure')
  quick.innerHTML=el('structure').innerHTML
  let elapsed=0,previousTick=0
@@ -36,8 +39,16 @@
   if(!reduced.matches)canvas.animate?.([{opacity:.3,transform:'scale(.97)'},{opacity:1,transform:'scale(1)'}],{duration:300})
  }
  function shiftMode(offset,automatic=false){
-  const index=(sequenceOfModes.indexOf(mode)+offset+sequenceOfModes.length)%sequenceOfModes.length
-  selectMode(sequenceOfModes[index],automatic)
+  const selected=automatic&&settings.included?.length?settings.included:sequenceOfModes
+  for(let step=1;step<=sequenceOfModes.length;step++){
+   const i=(sequenceOfModes.indexOf(mode)+step*offset+sequenceOfModes.length)%sequenceOfModes.length
+   const next=sequenceOfModes[i]
+   if(selected.includes(next)){
+    if(mode===next)rewindCycle()
+    else selectMode(next,automatic)
+    return
+   }
+  }
  }
  el('prevStructure').onclick=()=>shiftMode(-1)
  el('nextStructure').onclick=()=>shiftMode(1)
@@ -126,6 +137,7 @@
   if(!settings.graphic)stop()
   const next=options.structure||'graph'
   if(next!==mode){
+   scenes=[]
    stop()
    mode=next
    el('undo').hidden=el('speed').hidden=!!modes[mode].actions
@@ -142,6 +154,112 @@
    reset()
   }else update()
   wake()
+ }
+ // Each snapshot owns its geometry, so back-stepping also restores earlier rotations.
+ let scenes=[]
+ function snapshot(values,coords,links,active,focus,message){
+  scenes.push({values,coords,links,active,focus,message})
+ }
+ function trieDemo(query){
+  const words=['CAR','CAT','DOG','DOT']
+  const nodes=[{letter:'∅',next:{}}],links=[]
+  for(const word of words){
+   let i=0
+   for(const letter of word){
+    if(nodes[i].next[letter]===undefined){
+     nodes[i].next[letter]=nodes.length
+     links.push([i,nodes.length])
+     nodes.push({letter,next:{}})
+    }
+    i=nodes[i].next[letter]
+   }
+   nodes[i].terminal=true
+  }
+  const coords=[[0,-72,0],[-80,-26,-8],[-83,21,5],[-126,67,12],[-44,67,-12],[80,-26,8],[83,21,-5],[44,67,12],[126,67,-12]]
+  const values=nodes.map(n=>n.letter)
+  let index=0,path=[0],prefix=''
+  const show=message=>snapshot(values,coords,links,path.slice(),index,message)
+  show('Find '+query+' · '+words.join(', '))
+  for(const c of query){
+   const next=nodes[index].next[c]
+   if(next===undefined){show('No '+c+' after '+prefix+' · Not found');return}
+   index=next;path.push(index);prefix+=c
+   show(prefix===query?query+(nodes[index].terminal?' · Found':' · Prefix only'):'Matched '+prefix)
+  }
+ }
+ function segmentDemo(choice){
+  const values=[0,0,0,2,5,3,7]
+  for(let i=2;i>=0;i--)values[i]=values[i*2+1]+values[i*2+2]
+  const [lo,hi]=choice.match(/\d+/g).map(Number)
+  const accepted=[]
+  let sum=0
+  const note=(i,message)=>snapshot(values,treePoints,treeEdges,accepted.slice(),i,message)
+  note(0,'1-based range · [2, 5, 3, 7]')
+  function query(i,l,r){
+   if(r<lo||hi<l)return
+   const span='['+l+', '+r+']'
+   if(lo<=l&&r<=hi){
+    accepted.push(i);sum+=values[i]
+    note(i,span+' adds '+values[i]+' · Sum '+sum)
+    return
+   }
+   note(i,'Split '+span)
+   const mid=Math.floor((l+r)/2)
+   query(i*2+1,l,mid);query(i*2+2,mid+1,r)
+  }
+  query(0,1,4)
+  note(accepted.at(-1),choice+' = '+sum)
+ }
+ function avlDemo(choice){
+  const kind=choice.slice(0,2)
+  const keys={LL:[30,20,10],RR:[10,20,30],LR:[30,10,20],RL:[10,30,20]}[kind]
+  let root=null
+  function show(focus,message){
+   const values=[],coords=[],links=[]
+   function visit(node,x,depth,parent){
+    if(!node)return
+    const i=values.length
+    values.push(node.key)
+    coords.push([x,-58+depth*60,depth?Math.sign(x)*12:0])
+    if(i)links.push([parent,i])
+    visit(node.left,x-88/(depth+1),depth+1,i)
+    visit(node.right,x+88/(depth+1),depth+1,i)
+   }
+   visit(root,0,0)
+   const i=values.indexOf(focus)
+   snapshot(values,coords,links,[i],i,message)
+  }
+  function insert(node,key){
+   if(!node)return {key}
+   const side=key<node.key?'left':'right'
+   node[side]=insert(node[side],key)
+   return node
+  }
+  function rotate(node,way){
+   const child=way==='left'?'right':'left',pivot=node[child]
+   node[child]=pivot[way];pivot[way]=node
+   return pivot
+  }
+  for(const key of keys){
+   root=insert(root,key)
+   if(key===keys[1])show(key,'Next insertion · '+keys[2])
+   if(key===keys[2])show(key,'Insert '+key+' · '+kind+' imbalance')
+  }
+  if(kind==='LR'||kind==='RL'){
+   const side=kind==='LR'?'left':'right'
+   const key=root[side].key
+   root[side]=rotate(root[side],side)
+   show(root[side].key,'Rotate '+side+' at '+key)
+  }
+  const way=kind[0]==='L'?'right':'left'
+  root=rotate(root,way)
+  show(root.key,'Rotate '+way+' · Balanced')
+ }
+ function showScene(){
+  const scene=scenes[visited]
+  labels=scene.values;points=scene.coords;edges=scene.links
+  start=scene.focus
+  el('route').textContent=scene.message
  }
  function buildTree(){
   labels=[4,2,6,1,3,5,7]
@@ -179,6 +297,12 @@
  }
  function build(){
   order=[];parents=[]
+  scenes=[]
+  if(modes[mode].demo){
+   modes[mode].demo(el('algorithm').value)
+   order=scenes.slice(1).map(scene=>scene.focus)
+   return
+  }
   if(mode==='tree')return buildTree()
   if(mode==='heap')return buildHeap()
   labels=points.map((_,i)=>i+1)
@@ -217,10 +341,10 @@
   const extentY=Math.max(95,...projected.map(p=>Math.abs(p.y)+p.r+6))
   scale=Math.min(w/(2*extentX),h/(2*extentY))
   ctx.setTransform(scale*ratio,0,0,scale*ratio,w*ratio/2,h*ratio/2)
-  const active=new Set(mode==='heap'?frames[visited].swap:order.slice(0,visited))
+  const active=new Set(modes[mode].demo?scenes[visited].active:mode==='heap'?frames[visited].swap:order.slice(0,visited))
   for(const [i,j] of edges){
    const a=projected[i],b=projected[j]
-   const lit=active.has(i)&&active.has(j)&&(mode==='heap'||parents[i]===j||parents[j]===i)
+   const lit=active.has(i)&&active.has(j)&&(mode==='trie'||mode==='heap'||parents[i]===j||parents[j]===i)
    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y)
    ctx.strokeStyle=lit?(dark?'#a6edcb':'#18775e'):(dark?'#aa96de99':'#7564a58a')
    ctx.lineWidth=lit?3:1.6;ctx.stroke()
@@ -258,7 +382,8 @@
   if(modes[mode].actions)return redrawLinear()
   el('undo').disabled=!visited
   const hint=mode==='graph'?'Drag to rotate · Pick a node':'Drag to rotate · Start at root'
-  if(mode==='heap'){
+  if(modes[mode].demo)showScene()
+  else if(mode==='heap'){
    labels=frames[visited].values
    el('route').textContent=(visited===order.length?'Ready · ':'')+'['+labels.join(', ')+']'
   }else el('route').textContent=visited?order.slice(0,visited).map(i=>labels[i]).join(' → '):hint

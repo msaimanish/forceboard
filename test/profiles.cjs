@@ -76,3 +76,13 @@ test('retry list groups failures and excludes solved or pending problems',()=>{
  assert.equal(rows[0].count,2)
  assert.equal(rows[0].verdict,'time limit exceeded')
 })
+test('daily pick excludes accepted IDs, duplicate names, specials and recent picks',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../dist/app.js'),'utf8')
+ const pick=vm.runInNewContext(source.slice(source.indexOf('function dailyChoice('),source.indexOf('let verifiedDay'))+';dailyChoice')
+ const problem=(n,name,tags=[])=>({name,contestId:n,index:'B',rating:900,type:'PROGRAMMING',tags})
+ const problems=[problem(1,'accepted'),problem(2,'accepted'),problem(3,'special',['*special']),problem(4,'new'),problem(5,'yesterday')]
+ const args=['test','2026-12-16',[problems[0]],[],['5B']]
+ assert.equal(pick(problems,...args).id,'4B')
+ assert.equal(pick(problems.slice().reverse(),...args).id,'4B')
+ assert.equal(pick(problems.slice(0,3),...args),null)
+})

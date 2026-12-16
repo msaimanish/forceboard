@@ -75,7 +75,7 @@ function render(){
  $('bio').textContent=[[user.firstName,user.lastName].filter(Boolean).join(' '),user.city,user.country].filter(Boolean).join(' · ')
  $('stats').innerHTML=[[solved.size,'Solved'],[days[today]?.length||0,'Today'],[streak+'d','Streak'],[user.rating||'Unrated',user.rank||'Rating']].map(([n,l])=>'<div><b>'+esc(n)+'</b>'+esc(l)+'</div>').join('')
  }
- chart();log();list()
+ chart();log();list();dailyProblem()
 }
 const tip=$('tip')
 function hideTip(){tip.hidden=true}
@@ -256,7 +256,12 @@ function list(){
  })
  $('excluded').textContent=excluded?excluded+' of '+items.length+' solves outside the rating ranges or unrated.':''
 }
-setInterval(()=>{if(currentDay()!==today)render()},30000)
+setInterval(()=>{
+ if(currentDay()!==today){
+  render()
+  if(!$('refresh').disabled)sync()
+ }
+},30000)
 function autoSync(){
  if(view.interval&&document.visibilityState==='visible'&&!dialog.open&&!library.open&&!picker.open&&!$('report').open&&!$('refresh').disabled&&
     (!data||Date.now()-data.time>=view.interval*60000))sync()
@@ -269,6 +274,40 @@ async function api(path){
  if(body.status!=='OK')throw Error()
  return body.result
 }
+const rotation=$('rotation')
+function editRotation(){
+ const options=Array.from($('structure').options)
+ $('rotateInterval').innerHTML=$('cycle').innerHTML
+ $('rotateInterval').value=String(view.cycle)
+ $('modeList').replaceChildren()
+ for(const option of options){
+  const label=document.createElement('label')
+  label.className='check'
+  const input=document.createElement('input')
+  input.type='checkbox';input.value=option.value
+  input.checked=!view.included||view.included.includes(option.value)
+  label.append(input,option.textContent)
+  $('modeList').append(label)
+ }
+ $('cycleError').textContent=''
+ rotation.showModal()
+}
+$('chooseCycle').onclick=$('settingsCycle').onclick=editRotation
+$('checkAll').onclick=$('clearAll').onclick=e=>{
+ for(const box of $('modeList').querySelectorAll('input'))box.checked=e.target.id==='checkAll'
+}
+$('cancelRotation').onclick=()=>rotation.close()
+$('rotationForm').onsubmit=e=>{
+ e.preventDefault()
+ const chosen=Array.from($('modeList').querySelectorAll('input:checked'),box=>box.value)
+ if(!chosen.length)return $('cycleError').textContent='Choose at least one structure.'
+ view.included=chosen
+ view.cycle=Number($('rotateInterval').value)
+ store.display=JSON.stringify(view)
+ window.configureStructure?.(view)
+ rotation.close()
+}
+
 const dialog=$('preferences')
 const inputs=[...dialog.querySelectorAll('#targets input')]
 const cutoffs=[...dialog.querySelectorAll('#limits input')]
@@ -331,6 +370,7 @@ $('options').onsubmit=e=>{
   display:{...view,range:$('range').value,interval:Number($('interval').value),graphic:$('graphic').checked,spin:$('spin').checked,structure:$('structure').value}}
  if(changes.name===handle){
   saveOptions(changes);render()
+  if(verifiedDay!==handle+':'+today&&!$('refresh').disabled)sync()
  }else sync(changes)
 }
 function saveOptions(changes){
@@ -358,6 +398,7 @@ async function sync(changes){
  const subs=history.filter(s=>s.verdict==='OK').map(({problem,creationTimeSeconds,verdict})=>({problem,creationTimeSeconds,verdict}))
  handle=user.handle
  if(changes)saveOptions(changes)
+ verifiedDay=handle+':'+currentDay()
  data={user,subs,retries:retryRows(history),time:Date.now()};render()
  $('status').textContent='Synced '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
  try{store.snapshot=JSON.stringify(data)}catch{}
@@ -368,6 +409,7 @@ async function sync(changes){
   $('status').textContent=previous==='Syncing…'?'Ready':previous
  }else{
   $('status').textContent=data?'Cached '+label(key(wall(data.time))):'Sync failed'
+  if(verifiedDay!==handle+':'+today)dailyMessage('Sync to check your solve history.',true)
   if(!data)$('daily').textContent='Codeforces unavailable. Try refreshing.'
  }
  }finally{if(id===request)$('refresh').disabled=$('save').disabled=false}
@@ -500,15 +542,86 @@ function suggest(){
  $('pickStatus').textContent=suggestions.length?rangeNames(limits)[level]+' · Unsolved':'No matches. Try another range or topic.'
  $('shuffle').disabled=size<=3
 }
+// The picker and daily challenge share one public problem catalog.
+let pendingCatalog
+async function getCatalog(){
+ if(catalog)return catalog
+ if(!pendingCatalog){
+  pendingCatalog=api('problemset.problems').then(result=>{
+   if(!Array.isArray(result.problems))throw Error('Missing catalog')
+   catalog=result.problems
+   const tags=[...new Set(catalog.flatMap(p=>p.tags||[]))].filter(t=>!t.startsWith('*')).sort()
+   $('pickTag').innerHTML='<option value="">All topics</option>'+tags.map(tag=>'<option>'+esc(tag)+'</option>').join('')
+   return catalog
+  }).finally(()=>pendingCatalog=null)
+ }
+ return pendingCatalog
+}
+function dailyChoice(problems,user,date,accepted,recent,previous=[]){
+ const names=new Set(accepted.map(p=>p.name?.trim().toLowerCase()).filter(Boolean))
+ const ids=new Set(accepted.map(p=>p.contestId+p.index))
+ const ratings=recent.map(p=>p.rating).filter(Number.isFinite).sort((a,b)=>a-b)
+ const target=(ratings.length?ratings[Math.floor(ratings.length/2)]:800)+100
+ const available=problems.filter(p=>p.type==='PROGRAMMING'&&p.contestId&&p.rating&&
+  !p.tags?.includes('*special')&&!ids.has(p.contestId+p.index)&&!names.has(p.name.trim().toLowerCase()))
+ if(!available.length)return null
+ const fresh=available.filter(p=>!previous.includes(p.contestId+p.index))
+ const pool=fresh.length?fresh:available
+ const delta=pool.reduce((d,p)=>Math.min(d,Math.abs(p.rating-target)),Infinity)
+ const picks=pool.filter(p=>Math.abs(p.rating-target)===delta).sort((a,b)=>a.contestId-b.contestId||a.index.localeCompare(b.index))
+ let seed=2166136261
+ for(const c of user.toLowerCase()+date)seed=Math.imul(seed^c.charCodeAt(0),16777619)
+ const p=picks[(seed>>>0)%picks.length]
+ return {name:p.name,rating:p.rating,id:p.contestId+p.index,date}
+}
+let verifiedDay='',challengeRequest=0
+function dailyMessage(message,retry=false){
+ $('dailyName').textContent=message
+ $('dailyAction').replaceChildren()
+ if(retry){
+  const button=document.createElement('button')
+  button.textContent='Retry';button.onclick=()=>sync()
+  $('dailyAction').append(button)
+ }
+}
+async function dailyProblem(){
+ const run=++challengeRequest
+ if(verifiedDay!==handle+':'+today){
+  dailyMessage('Checking your solves…')
+  return
+ }
+ const slot='challenge:'+handle.toLowerCase()
+ const history=JSON.parse(store[slot]||'[]')
+ let pick=history.find(p=>p.date===today)
+ const accepted=data.subs.map(s=>s.problem)
+ const completed=pick&&days[today]?.some(p=>p.id===pick.id)
+ if(!pick||(!completed&&accepted.some(p=>p.contestId+p.index===pick.id||p.name===pick.name))){
+  dailyMessage('Finding an unsolved problem…')
+  try{
+   if(!catalog)await new Promise(resolve=>setTimeout(resolve,2200))
+   if(run!==challengeRequest)return
+   const problems=await getCatalog()
+   if(run!==challengeRequest)return
+   pick=dailyChoice(problems,handle,today,accepted,solvedRows().slice(0,20),history.map(p=>p.id))
+   if(!pick)return dailyMessage('No eligible unsolved problems found.')
+   store[slot]=JSON.stringify([pick,...history.filter(p=>p.date!==today)].slice(0,30))
+  }catch{
+   if(run===challengeRequest)dailyMessage('Daily problem unavailable.',true)
+   return
+  }
+ }
+ $('dailyName').textContent=pick.id+' · '+pick.name
+ const level=levels[difficulty(pick.rating)]||'Other'
+ $('dailyAction').innerHTML='<em class="'+level+'">'+level+' · '+pick.rating+'</em>'+
+  (completed?'<b>✓ Solved today</b>':'<a target="_blank" rel="noopener" href="https://codeforces.com/problemset/problem/'+encodeURI(pick.id.replace(/^(\d+)/,'$1/'))+'">Solve on Codeforces</a>')
+}
+
 async function loadSuggestions(topic=''){
  if(!catalog){
   $('pickStatus').textContent='Loading Codeforces problems…'
   $('shuffle').disabled=$('pickLevel').disabled=$('pickTag').disabled=true
   try{
-   const result=await api('problemset.problems')
-   catalog=result.problems
-   const tags=[...new Set(catalog.flatMap(p=>p.tags))].filter(t=>!t.startsWith('*')).sort()
-   $('pickTag').innerHTML='<option value="">All topics</option>'+tags.map(tag=>'<option>'+esc(tag)+'</option>').join('')
+   await getCatalog()
   }catch{
    $('pickStatus').textContent='Codeforces unavailable. Try again in a moment.'
    $('shuffle').textContent='Retry'

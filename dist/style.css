@@ -309,3 +309,28 @@ dialog legend{margin-bottom:10px;font-weight:700}
  .controls button{min-width:0!important;min-height:34px}
  #cycleTrack{position:static;margin:6px 0 -5px}
 }
+.cycleGroup,#chooseCycle,#challenge,#dailyAction{display:flex;align-items:center;gap:8px}
+#chooseCycle{height:34px;padding:0 8px;color:var(--accent)}
+#modeList{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#modeList label{padding:10px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+#modeList label:has(:checked){background:var(--hero);border-color:var(--lavender)}
+#modeList input{flex-shrink:0;margin:0}
+#cycleError{color:var(--accent)}
+#cycleError:empty{display:none}
+#saveRotation,#dailyAction a{background:var(--accent);color:var(--panel)}
+#challenge{justify-content:space-between;flex-wrap:wrap;padding-block:18px;gap:14px;background:linear-gradient(115deg,color-mix(in srgb,var(--mint) 42%,var(--panel)),var(--panel) 65%)}
+#challenge .tag,#dailyAction b{color:var(--green)}
+#dailyName{font-size:19px;margin-top:5px;overflow-wrap:anywhere}
+#dailyAction{flex-wrap:wrap;gap:14px}
+#dailyAction a{padding:10px 14px;font-size:14px;font-weight:600;border-radius:9px}
+@container (max-width:365px){
+ .visualBar{justify-content:center;gap:6px}
+ .cycleGroup{gap:4px}
+ .switcher button{padding:0 5px}
+ .switcher select{width:114px}
+}
+@media(max-width:410px){
+ #modeList label{padding:8px 5px;font-size:13px}
+ #dailyAction{gap:8px}
+ #dailyAction a{padding:9px;font-size:13px}
+}
