@@ -38,20 +38,18 @@
   configure(view)
   if(!reduced.matches)canvas.animate?.([{opacity:.3,transform:'scale(.97)'},{opacity:1,transform:'scale(1)'}],{duration:300})
  }
- function shiftMode(offset,automatic=false){
-  const selected=automatic&&settings.included?.length?settings.included:sequenceOfModes
+ function cycleNext(){
+  const selected=settings.included?.length?settings.included:sequenceOfModes
   for(let step=1;step<=sequenceOfModes.length;step++){
-   const i=(sequenceOfModes.indexOf(mode)+step*offset+sequenceOfModes.length)%sequenceOfModes.length
+   const i=(sequenceOfModes.indexOf(mode)+step)%sequenceOfModes.length
    const next=sequenceOfModes[i]
    if(selected.includes(next)){
     if(mode===next)rewindCycle()
-    else selectMode(next,automatic)
+    else selectMode(next,true)
     return
    }
   }
  }
- el('prevStructure').onclick=()=>shiftMode(-1)
- el('nextStructure').onclick=()=>shiftMode(1)
  quick.onchange=()=>selectMode(quick.value)
  el('cycle').onchange=()=>{
   view.cycle=Number(el('cycle').value)
@@ -69,7 +67,7 @@
   if(!settings.cycle||!settings.graphic||!visible||document.hidden||drag||timer||
     now<holdUntil||document.querySelector('dialog[open]')||el('visual').querySelector('canvas:focus-visible,button:focus-visible'))return
   elapsed+=delta
-  if(elapsed>=settings.cycle*1000)shiftMode(1,true)
+  if(elapsed>=settings.cycle*1000)cycleNext()
   else el('cycleFill').style.transform='scaleX('+elapsed/(settings.cycle*1000)+')'
  }
  setInterval(()=>tick(performance.now()),100)

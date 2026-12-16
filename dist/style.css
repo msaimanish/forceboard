@@ -260,9 +260,8 @@ dialog legend{margin-bottom:10px;font-weight:700}
 .visualBar,.switcher,.cycleControl{display:flex;align-items:center}
 .visualBar{justify-content:space-between;gap:6px;flex-wrap:wrap;padding:0 4px}
 .switcher{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
-.switcher button,.switcher select{border:0;border-radius:0;height:34px}
-.switcher button{padding:0 10px;font:21px Arial;color:var(--accent)}
-.switcher select{padding-left:5px;font-size:14px}
+.switcher select{border:0;border-radius:0;height:34px}
+.switcher select{padding-left:12px;font-size:14px}
 .cycleControl{font-size:13px;font-weight:600;gap:6px;color:var(--muted)}
 .cycleControl select,#speed{padding-left:7px;padding-right:24px;font-size:13px;color:var(--fg);height:34px}
 #cycleTrack{height:3px;background:var(--empty);border-radius:5px;overflow:hidden;position:absolute;left:6px;right:6px;top:40px}
@@ -287,7 +286,6 @@ dialog legend{margin-bottom:10px;font-weight:700}
 #topics{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
 @media(max-width:480px){
  .visualBar{padding:0;justify-content:center}
- .switcher button{padding:0 7px}
  .switcher select,.cycleControl,.cycleControl select{font-size:12px}
  #network{height:150px}
  #activity>.row{flex-wrap:wrap;gap:6px}
@@ -326,11 +324,37 @@ dialog legend{margin-bottom:10px;font-weight:700}
 @container (max-width:365px){
  .visualBar{justify-content:center;gap:6px}
  .cycleGroup{gap:4px}
- .switcher button{padding:0 5px}
  .switcher select{width:114px}
 }
 @media(max-width:410px){
  #modeList label{padding:8px 5px;font-size:13px}
  #dailyAction{gap:8px}
  #dailyAction a{padding:9px;font-size:13px}
+}
+.highlights{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.highlights #challenge,#upcoming{display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;gap:14px;padding:20px 24px}
+#upcoming{background:linear-gradient(115deg,color-mix(in srgb,var(--peach) 40%,var(--panel)),var(--panel) 68%)}
+#nextContest,#dailyName{font-size:19px;line-height:1.25;margin:0;letter-spacing:-.02em}
+#challengeStreak,#countdown{font:500 13px 'DM Mono',monospace;color:var(--green)}
+#countdown,#contestTag{color:var(--hard)}
+#dailyAction{gap:8px}
+#dailyAction a,.highlights button{font-size:13px;padding:9px 11px}
+#allContests{white-space:nowrap}
+#archive,#schedule{width:min(94vw,630px)}
+#archive[open],#schedule[open]{display:flex;flex-direction:column;gap:16px;max-height:85dvh}
+#challengeStats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#challengeStats div{background:var(--hero);border-radius:10px;padding:10px;font-size:13px}
+#challengeStats b{display:block;font-size:24px}
+#contestList,#historyList{min-height:44px;overflow:auto}
+#contestList small,#historyList small{display:block;font-size:12px;margin:5px 0}
+#historyList span{font-size:13px;text-align:right;flex-shrink:0;color:var(--muted)}
+#contestList .remaining,#historyList .success{color:var(--green)}
+#contestList .item button{border:1px solid var(--line);padding:8px}
+@media(max-width:850px){.highlights{grid-template-columns:100%;gap:14px}}
+@media(max-width:480px){
+ .highlights #challenge,#upcoming{padding:16px}
+ #contestTime{font-size:11px}
+ #archive,#schedule{padding:17px}
+ #challengeStats div{font-size:12px}
+ #historyList span{max-width:90px}
 }

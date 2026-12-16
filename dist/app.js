@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id), store=localStorage
 let handle=store.activeHandle||defaults.handle
 const prefs=name=>'preferences:'+name.toLowerCase()
 const standardLimits=defaults.limits||[800,1100,1500]
-let {goals,timezone,limits=standardLimits}=JSON.parse(store[prefs(handle)]||'null')||defaults
+let {goals,timezone,dailyLevel='auto',limits=standardLimits}=JSON.parse(store[prefs(handle)]||'null')||defaults
 const day=86400000, key=t=>new Date(t).toISOString().slice(0,10)
 function wall(t){
  return t+(timezone==='local'?-new Date(t).getTimezoneOffset()*60000:19800000)
@@ -268,7 +268,11 @@ function autoSync(){
 }
 setInterval(autoSync,30000)
 document.addEventListener('visibilitychange',autoSync)
+let nextApiTime=0
 async function api(path){
+ const now=Date.now(),start=Math.max(nextApiTime,now)
+ nextApiTime=start+2200
+ if(start>now)await new Promise(resolve=>setTimeout(resolve,start-now))
  let response=await fetch('https://codeforces.com/api/'+path,{signal:AbortSignal.timeout(18000)})
  let body=await response.json()
  if(body.status!=='OK')throw Error()
@@ -335,6 +339,7 @@ $('settings').onclick=()=>{
  $('username').value=handle
  fillLimits(limits)
  inputs.forEach((field,i)=>field.value=goals[i])
+ $('dailyLevel').value=dailyLevel
  $('timezone').value=timezone
  $('error').textContent=''
  dialog.showModal()
@@ -345,6 +350,7 @@ $('username').onchange=()=>{
  if(saved){
   fillLimits(saved.limits||standardLimits)
   inputs.forEach((field,i)=>field.value=saved.goals[i])
+  $('dailyLevel').value=saved.dailyLevel||'auto'
   $('timezone').value=saved.timezone
  }
 }
@@ -366,7 +372,7 @@ $('options').onsubmit=e=>{
   cutoffs[0].focus()
   return $('error').textContent='Easy must start below Medium, and Medium below Hard.'
  }
- const changes={name:$('username').value,goals:next,limits:nextLimits,timezone:$('timezone').value,
+ const changes={name:$('username').value,goals:next,limits:nextLimits,dailyLevel:$('dailyLevel').value,timezone:$('timezone').value,
   display:{...view,range:$('range').value,interval:Number($('interval').value),graphic:$('graphic').checked,spin:$('spin').checked,structure:$('structure').value}}
  if(changes.name===handle){
   saveOptions(changes);render()
@@ -374,14 +380,16 @@ $('options').onsubmit=e=>{
  }else sync(changes)
 }
 function saveOptions(changes){
+ dailyLevel=changes.dailyLevel||'auto'
  goals=changes.goals;timezone=changes.timezone;limits=changes.limits||standardLimits
  if(changes.display){
   view=changes.display;store.display=JSON.stringify(view);applyView()
  }
- store[prefs(handle)]=JSON.stringify({goals,timezone,limits})
+ store[prefs(handle)]=JSON.stringify({goals,timezone,limits,dailyLevel})
  store.activeHandle=handle
  selected=logStart='';limit=7;$('daily').scrollTop=0
  dialog.close()
+ window.refreshContestView?.()
 }
 async function sync(changes){
  const id=++request
@@ -391,7 +399,6 @@ async function sync(changes){
  if(changes){$('save').disabled=true;$('error').textContent='Checking profile…'}
  try{
  const [user]=await api('user.info?handles='+encodeURIComponent(name))
- await new Promise(resolve=>setTimeout(resolve,2200))
  if(id!==request)return
  const history=await api('user.status?handle='+encodeURIComponent(name))
  if(id!==request)return
@@ -557,12 +564,12 @@ async function getCatalog(){
  }
  return pendingCatalog
 }
-function dailyChoice(problems,user,date,accepted,recent,previous=[]){
+function dailyChoice(problems,user,date,accepted,recent,previous=[],band=null){
  const names=new Set(accepted.map(p=>p.name?.trim().toLowerCase()).filter(Boolean))
  const ids=new Set(accepted.map(p=>p.contestId+p.index))
  const ratings=recent.map(p=>p.rating).filter(Number.isFinite).sort((a,b)=>a-b)
  const target=(ratings.length?ratings[Math.floor(ratings.length/2)]:800)+100
- const available=problems.filter(p=>p.type==='PROGRAMMING'&&p.contestId&&p.rating&&
+ const available=problems.filter(p=>(!band||(p.rating>=band[0]&&p.rating<band[1]))&&p.type==='PROGRAMMING'&&p.contestId&&p.rating&&
   !p.tags?.includes('*special')&&!ids.has(p.contestId+p.index)&&!names.has(p.name.trim().toLowerCase()))
  if(!available.length)return null
  const fresh=available.filter(p=>!previous.includes(p.contestId+p.index))
@@ -575,6 +582,59 @@ function dailyChoice(problems,user,date,accepted,recent,previous=[]){
  return {name:p.name,rating:p.rating,id:p.contestId+p.index,date}
 }
 let verifiedDay='',challengeRequest=0
+function challengeStats(records,date){
+ const dates=new Set(records.filter(r=>r.solvedOn===r.date&&r.date<=date).map(r=>r.date))
+ let current=0,best=0,run=0,last
+ for(const d of [...dates].sort()){
+  const now=stamp(d)
+  run=now-last===day?run+1:1
+  best=Math.max(best,run)
+  last=now
+ }
+ for(let t=stamp(date)-(dates.has(date)?0:day);dates.has(key(t));t-=day)current++
+ return {current,best,onTime:dates.size}
+}
+function challengeSlot(){return 'challenge:'+handle.toLowerCase()}
+function readChallenges(){return JSON.parse(store[challengeSlot()]||'[]')}
+function reconcileChallenges(records,submissions){
+ const first=new Map()
+ for(const s of submissions){
+  if(s.verdict!=='OK')continue
+  const id=s.problem.contestId+s.problem.index
+  first.set(id,Math.min(first.get(id)??Infinity,s.creationTimeSeconds*1000))
+ }
+ return records.map(p=>{
+  const t=first.get(p.id)
+  const reference=t??Date.now()
+  const offset=p.offset??(wall(reference)-reference)
+  const solvedOn=t==null?null:key(t+offset)
+  return {...p,offset,solvedOn}
+ })
+}
+function showStreak(records){
+ const {current}=challengeStats(records,today)
+ $('challengeStreak').textContent=current+'-day streak'
+ if($('archive').open)showHistory()
+}
+function showHistory(){
+ const records=readChallenges().sort((a,b)=>b.date.localeCompare(a.date))
+ const stats=challengeStats(records,today)
+ $('challengeStats').innerHTML=[[stats.current,'Current streak'],[stats.best,'Best streak'],[stats.onTime,'On time']].map(([n,title])=>'<div><b>'+n+'</b>'+title+'</div>').join('')
+ const filter=$('historyFilter').value
+ const rows=records.filter(p=>filter==='all'||(filter==='solved'?!!p.solvedOn:!p.solvedOn))
+ $('historyList').innerHTML=rows.map(p=>{
+  const status=p.solvedOn===p.date?'Solved on time':p.solvedOn?'Solved '+label(p.solvedOn):p.date===today?'Open':'Missed'
+  return '<div class="item"><div><small>'+label(p.date)+' · '+p.rating+'</small>'+link(p)+'</div><span class="'+(p.solvedOn?'success':'')+'">'+status+'</span></div>'
+ }).join('')||'<p>No challenges to show yet.</p>'
+}
+$('historyButton').onclick=()=>{
+ $('historyFilter').value='all'
+ showHistory()
+ $('archive').showModal()
+}
+$('historyFilter').onchange=showHistory
+$('archiveClose').onclick=()=>$('archive').close()
+
 function dailyMessage(message,retry=false){
  $('dailyName').textContent=message
  $('dailyAction').replaceChildren()
@@ -586,25 +646,35 @@ function dailyMessage(message,retry=false){
 }
 async function dailyProblem(){
  const run=++challengeRequest
+ const slot=challengeSlot()
+ let history=readChallenges()
+ showStreak(history)
  if(verifiedDay!==handle+':'+today){
   dailyMessage('Checking your solves…')
   return
  }
- const slot='challenge:'+handle.toLowerCase()
- const history=JSON.parse(store[slot]||'[]')
+ history=reconcileChallenges(history,data.subs)
+ store[slot]=JSON.stringify(history)
+ showStreak(history)
  let pick=history.find(p=>p.date===today)
  const accepted=data.subs.map(s=>s.problem)
- const completed=pick&&days[today]?.some(p=>p.id===pick.id)
- if(!pick||(!completed&&accepted.some(p=>p.contestId+p.index===pick.id||p.name===pick.name))){
+ const completed=pick?.solvedOn===today
+ const band=dailyLevel==='auto'?null:[limits[+dailyLevel],limits[+dailyLevel+1]??Infinity]
+ const mismatch=pick&&(band?difficulty(pick.rating)!==+dailyLevel:(pick.policy||'auto')!=='auto')
+ if(!pick||(!completed&&(mismatch||accepted.some(p=>p.contestId+p.index===pick.id||p.name===pick.name)))){
   dailyMessage('Finding an unsolved problem…')
   try{
-   if(!catalog)await new Promise(resolve=>setTimeout(resolve,2200))
    if(run!==challengeRequest)return
    const problems=await getCatalog()
    if(run!==challengeRequest)return
-   pick=dailyChoice(problems,handle,today,accepted,solvedRows().slice(0,20),history.map(p=>p.id))
-   if(!pick)return dailyMessage('No eligible unsolved problems found.')
-   store[slot]=JSON.stringify([pick,...history.filter(p=>p.date!==today)].slice(0,30))
+   pick=dailyChoice(problems,handle,today,accepted,solvedRows().slice(0,20),history.slice(0,30).map(p=>p.id),band)
+   if(!pick)return dailyMessage('No unsolved matches. Change difficulty in Settings.')
+   const now=Date.now()
+   pick.offset=wall(now)-now
+   pick.policy=dailyLevel
+   history=[pick,...history.filter(p=>p.date!==today)]
+   store[slot]=JSON.stringify(history)
+   showStreak(history)
   }catch{
    if(run===challengeRequest)dailyMessage('Daily problem unavailable.',true)
    return

@@ -77,11 +77,11 @@ test('stack, queue and linked list preserve their removal order',()=>{
  configure({structure:'tree'})
  assert.equal(elements.step.disabled,false)
 })
-test('dashboard selection wraps, cycles and respects pause and step back',()=>{
+test('dashboard selection cycles and respects pause and step back',()=>{
  const {elements,advance}=setup()
- elements.prevStructure.onclick()
+ elements.quickStructure.value='avl';elements.quickStructure.onchange()
  assert.equal(elements.quickStructure.value,'avl')
- elements.nextStructure.onclick()
+ elements.quickStructure.value='graph';elements.quickStructure.onchange()
  assert.equal(elements.quickStructure.value,'graph')
  elements.cycle.value='10'
  elements.cycle.onchange()
@@ -134,6 +134,6 @@ test('cycle inclusion affects automatic switching only',()=>{
  assert.equal(elements.quickStructure.value,'trie')
  advance(10200)
  assert.equal(elements.quickStructure.value,'avl')
- elements.prevStructure.onclick()
+ elements.quickStructure.value='segment';elements.quickStructure.onchange()
  assert.equal(elements.quickStructure.value,'segment')
 })
