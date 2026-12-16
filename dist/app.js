@@ -60,7 +60,6 @@ function render(){
  $('date').max=$('plan').max=today
  $('handle').textContent=handle
  $('handle').href='https://codeforces.com/profile/'+encodeURIComponent(handle)
- $('zone').textContent=timezone==='local'?Intl.DateTimeFormat().resolvedOptions().timeZone:'India time'
  days={};solved.clear()
  if(data){
  const {user,subs}=data
