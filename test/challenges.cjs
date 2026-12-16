@@ -29,6 +29,15 @@ test('daily problem stays inside selected rating band and excludes accepted prob
  assert.equal(pick([1500,Infinity]).rating,1500)
  assert.equal(pick([1100,1200]),null)
 })
+test('live and upcoming contests open the registration schedule, including in calendars',()=>{
+ for(const c of [{name:'ICPC, Online & Teams',phase:'CODING',id:1},{name:'Round 1142 (Div. 2)',phase:'BEFORE',id:2}]){
+  const url=new URL(ctx.contestUrl(c))
+  assert.equal(url.origin+url.pathname,'https://codeforces.com/contests')
+  assert.equal(decodeURIComponent(url.hash),'#:~:text='+c.name)
+  const event=ctx.contestCalendar({...c,startTimeSeconds:3600,durationSeconds:7200},0)
+  assert.ok(event.replace(/\r\n /g,'').includes('URL:'+url.href))
+ }
+})
 test('contest schedule excludes ended contests, matches divisions and exports UTC reminders',()=>{
  const item={id:23,phase:'BEFORE',startTimeSeconds:3600,durationSeconds:7200,name:'Round, Div. 2'}
  const rows=[item,{...item,phase:'FINISHED'},{...item,name:'Div. 3'}]

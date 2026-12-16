@@ -5,13 +5,18 @@ function availableContests(entries,now,division=''){
   (!division||new RegExp('div[.]?\\s*'+division+'\\b','i').test(c.name)))
   .sort((a,b)=>a.startTimeSeconds-b.startTimeSeconds||a.id-b.id)
 }
+// Link to registration on the schedule, since contest rooms can open a problem.
+function contestUrl(c){
+ const name=encodeURIComponent(c.name.trim()).replace(/[-!'()*]/g,ch=>'%'+ch.charCodeAt(0).toString(16).toUpperCase())
+ return 'https://codeforces.com/contests#:~:text='+name
+}
 function contestCalendar(c,now){
  const utc=ms=>new Date(ms).toISOString().replace(/[-:]/g,'').replace(/\.\d+Z/,'Z')
  const title=c.name.replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/[,;]/g,'\\$&')
  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Forceboard//Contests//EN',
   'BEGIN:VEVENT','UID:cf-'+c.id+'@forceboard.vercel.app','DTSTAMP:'+utc(now),
   'DTSTART:'+utc(c.startTimeSeconds*1000),'DTEND:'+utc((c.startTimeSeconds+c.durationSeconds)*1000),
-  'SUMMARY:'+title,'URL:https://codeforces.com/contest/'+c.id,
+  'SUMMARY:'+title,'URL:'+contestUrl(c),
   'BEGIN:VALARM','TRIGGER:-PT15M','ACTION:DISPLAY','DESCRIPTION:Codeforces contest starts in 15 minutes',
   'END:VALARM','END:VEVENT','END:VCALENDAR']
  const enc=new TextEncoder()
@@ -43,7 +48,7 @@ function contestCalendar(c,now){
   return (live?'Ends in ':'In ')+(d?d+'d ':'')+(h?h+'h ':'')+(d?'':m+'m')
  }
  function title(c){
-  return '<a target="_blank" rel="noopener" href="https://codeforces.com/contest/'+c.id+'">'+esc(c.name)+'</a>'
+  return '<a target="_blank" rel="noopener" title="View registration on Codeforces" href="'+contestUrl(c)+'">'+esc(c.name)+'</a>'
  }
  function paint(){
   const now=Date.now(),all=availableContests(entries,now),next=all[0]

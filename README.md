@@ -19,7 +19,7 @@ Open **History** to filter past challenges and see your current and best streaks
 
 ## Contests
 
-Open **Contests** for live and upcoming Codeforces rounds, start times in your selected time zone, countdowns and division filters. Follow a round link to Codeforces or import the **Calendar** download into your calendar app for a 15-minute reminder. Download a fresh event if the schedule changes.
+Open **Contests** for live and upcoming Codeforces rounds, start times in your selected time zone, countdowns and division filters. Select a round to open the Codeforces contest schedule and check registration or import the **Calendar** download into your calendar app for a 15-minute reminder. Download a fresh event if the schedule changes.
 
 ## Customize practice
 
