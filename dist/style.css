@@ -247,3 +247,65 @@ dialog legend{margin-bottom:10px;font-weight:700}
 .item .star[aria-pressed=true]{color:var(--accent)}
 .item .star:hover{background:var(--hero)}
 #picker .pair select,#collection .pair select{font-size:14px}
+
+/* Reveal the next palette from the theme control. */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+::view-transition-old(root){z-index:1}
+::view-transition-new(root){z-index:2;animation:spread .75s cubic-bezier(.35,0,.15,1) both}
+@keyframes spread{
+ from{clip-path:circle(0 at var(--origin))}
+ to{clip-path:circle(var(--radius) at var(--origin))}
+}
+@media(prefers-reduced-motion:reduce){::view-transition-new(root){animation:none}}
+.visualBar,.switcher,.cycleControl{display:flex;align-items:center}
+.visualBar{justify-content:space-between;gap:6px;flex-wrap:wrap;padding:0 4px}
+.switcher{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.switcher button,.switcher select{border:0;border-radius:0;height:34px}
+.switcher button{padding:0 10px;font:21px Arial;color:var(--accent)}
+.switcher select{padding-left:5px;font-size:14px}
+.cycleControl{font-size:13px;font-weight:600;gap:6px;color:var(--muted)}
+.cycleControl select,#speed{padding-left:7px;padding-right:24px;font-size:13px;color:var(--fg);height:34px}
+#cycleTrack{height:3px;background:var(--empty);border-radius:5px;overflow:hidden;position:absolute;left:6px;right:6px;top:40px}
+#cycleFill{height:100%;background:var(--accent);transform-origin:left;transform:scaleX(0)}
+.graphTitle{justify-content:center;min-height:28px;padding-top:10px;text-align:center}
+#network{height:176px}
+.controls button{padding-inline:9px}
+.controls :disabled{cursor:default;opacity:.5}
+#undo{font-size:17px;padding:3px 9px}
+#insights{margin-left:auto;color:var(--accent)}
+#report{width:min(94vw,520px)}
+#report h3{margin:20px 0 8px;font-size:17px}
+#reportDates{display:block;margin:12px 0 16px}
+#metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#metrics div{background:var(--hero);padding:12px;border-radius:10px;font-size:14px}
+#metrics b{display:block;font-size:24px}
+#metrics small{font-size:12px;font-weight:400}
+#mix>div{display:grid;grid-template-columns:75px 1fr 36px;align-items:center;gap:10px;font-size:14px;margin:9px 0}
+#mix b{text-align:right}
+.meter{background:var(--empty);height:8px;border-radius:5px;overflow:hidden}
+.meter span{display:block;height:100%}
+#topics{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+@media(max-width:480px){
+ .visualBar{padding:0;justify-content:center}
+ .switcher button{padding:0 7px}
+ .switcher select,.cycleControl,.cycleControl select{font-size:12px}
+ #network{height:150px}
+ #activity>.row{flex-wrap:wrap;gap:6px}
+ #insights{font-size:12px;padding:7px}
+ .controls button{padding-inline:6px}
+ #run{min-width:52px}
+ #speed{padding-left:4px}
+ #cycleTrack{position:static;margin:6px 0 -5px}
+}
+#visual{container-type:inline-size}
+@container (max-width:390px){
+ .controls:has(#algorithm:not([hidden])){
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:6px;
+  padding:0 5px 6px;
+ }
+ .controls #algorithm,.controls #speed{grid-row:1;grid-column:span 2;width:100%;max-width:none}
+ .controls button{min-width:0!important;min-height:34px}
+ #cycleTrack{position:static;margin:6px 0 -5px}
+}

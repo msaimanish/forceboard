@@ -20,6 +20,50 @@
  let scale=1,drag,hover=false,holdUntil=0,frame=0,lastTime=0,visible=true
  let yaw=0,pitch=.15,projected=[],order=[],parents=[],visited=0,start=0,timer=null
  let phase=0
+ const sequenceOfModes=['graph','tree','heap','stack','queue','list']
+ const quick=el('quickStructure')
+ quick.innerHTML=el('structure').innerHTML
+ let elapsed=0,previousTick=0
+ function rewindCycle(){
+  elapsed=0
+  previousTick=0
+  el('cycleFill').style.transform='scaleX(0)'
+ }
+ function selectMode(next,automatic=false){
+  view.structure=next
+  if(!automatic)store.display=JSON.stringify(view)
+  configure(view)
+  if(!reduced.matches)canvas.animate?.([{opacity:.3,transform:'scale(.97)'},{opacity:1,transform:'scale(1)'}],{duration:300})
+ }
+ function shiftMode(offset,automatic=false){
+  const index=(sequenceOfModes.indexOf(mode)+offset+sequenceOfModes.length)%sequenceOfModes.length
+  selectMode(sequenceOfModes[index],automatic)
+ }
+ el('prevStructure').onclick=()=>shiftMode(-1)
+ el('nextStructure').onclick=()=>shiftMode(1)
+ quick.onchange=()=>selectMode(quick.value)
+ el('cycle').onchange=()=>{
+  view.cycle=Number(el('cycle').value)
+  store.display=JSON.stringify(view)
+  configure(view)
+ }
+ el('speed').onchange=()=>{
+  view.speed=Number(el('speed').value)
+  store.display=JSON.stringify(view)
+  if(timer){stop();play()}
+ }
+ function tick(now){
+  const delta=previousTick?Math.max(0,Math.min(250,now-previousTick)):0
+  previousTick=now
+  if(!settings.cycle||!settings.graphic||!visible||document.hidden||drag||timer||
+    now<holdUntil||document.querySelector('dialog[open]')||el('visual').querySelector('canvas:focus-visible,button:focus-visible'))return
+  elapsed+=delta
+  if(elapsed>=settings.cycle*1000)shiftMode(1,true)
+  else el('cycleFill').style.transform='scaleX('+elapsed/(settings.cycle*1000)+')'
+ }
+ setInterval(()=>tick(performance.now()),100)
+ el('visual').addEventListener('pointerdown',rewindCycle)
+ el('visual').addEventListener('keydown',rewindCycle)
  function rotate(now){
   frame=0
   if(!visible||document.hidden||!settings.graphic||!settings.spin||reduced.matches)return
@@ -74,10 +118,17 @@
  el('reverse').onclick=()=>{rest();labels.reverse();redrawLinear()}
  function configure(options){
   settings=options
+  rewindCycle()
+  quick.value=options.structure
+  el('cycle').value=String(options.cycle||0)
+  el('cycleTrack').hidden=!options.cycle
+  el('speed').value=String(options.speed||1)
   if(!settings.graphic)stop()
   const next=options.structure||'graph'
   if(next!==mode){
+   stop()
    mode=next
+   el('undo').hidden=el('speed').hidden=!!modes[mode].actions
    points=mode==='graph'?graphPoints:treePoints
    edges=mode==='graph'?graphEdges:treeEdges
    el('structureTitle').textContent=modes[mode].title
@@ -205,6 +256,7 @@
  }
  function update(){
   if(modes[mode].actions)return redrawLinear()
+  el('undo').disabled=!visited
   const hint=mode==='graph'?'Drag to rotate · Pick a node':'Drag to rotate · Start at root'
   if(mode==='heap'){
    labels=frames[visited].values
@@ -221,13 +273,15 @@
   update()
  }
  function pick(i){stop();visited=0;start=i;build();update()}
+ function play(){timer=setInterval(advance,680/(settings.speed||1))}
+ el('undo').onclick=()=>{stop();rest();visited=Math.max(0,visited-1);update()}
  el('run').onclick=()=>{
   if(modes[mode].actions)return operate(true)
   if(timer){stop();rest();update();return}
-  timer=setInterval(advance,680);advance()
+  play();advance()
  }
  el('step').onclick=()=>{if(modes[mode].actions)return operate(false);stop();advance()}
- el('algorithm').onchange=()=>pick(start)
+ el('algorithm').onchange=()=>{rest();pick(start)}
  function reset(){
   phase=0;yaw=0;pitch=.15
   if(modes[mode].actions){

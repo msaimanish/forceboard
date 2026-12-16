@@ -6,11 +6,16 @@
 <div id="tip" aria-hidden="true" hidden></div><main>
 <section id="hero"><div class="identity"><div class="tag">CODEFORCES PROFILE</div><div class="profileName"><div id="avatar"><span id="initials"></span><img id="photo" hidden alt="" referrerpolicy="no-referrer"></div><h1><a id="handle"></a></h1></div><div id="bio"></div><div id="stats"></div></div>
 <div id="visual">
-<div class="row graphTitle"><span id="structureTitle" class="tag">Graph traversal</span><span id="route" aria-live="polite">Drag to rotate · Pick a node</span></div>
+<div class="visualBar">
+<div class="switcher"><button id="prevStructure" aria-label="Previous structure">‹</button><select id="quickStructure" aria-label="Data structure"></select><button id="nextStructure" aria-label="Next structure">›</button></div>
+<label class="cycleControl">Auto-cycle<select id="cycle" aria-label="Auto-cycle interval"><option value="0">Off</option><option value="10">10 s</option><option value="20">20 s</option><option value="30">30 s</option><option value="60">60 s</option></select></label>
+</div>
+<div id="cycleTrack" hidden><div id="cycleFill"></div></div>
+<div class="row graphTitle"><span id="structureTitle" hidden>Graph traversal</span><span id="route" aria-live="polite">Drag to rotate · Pick a node</span></div>
 <canvas id="network" tabindex="0" aria-label="3D graph. Drag or use arrow keys to rotate. Select a starting node with keys 1 through 9."></canvas>
-<div class="controls"><select id="algorithm" aria-label="Algorithm"><option>BFS</option><option>DFS</option></select><button id="run">Run</button><button id="step">Step</button><button id="reverse" hidden>Reverse</button><button id="resetGraph">Reset</button></div>
+<div class="controls"><select id="algorithm" aria-label="Algorithm"><option>BFS</option><option>DFS</option></select><button id="run">Run</button><button id="undo" aria-label="Step back" title="Step back">↶</button><button id="step">Step</button><select id="speed" aria-label="Playback speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select><button id="reverse" hidden>Reverse</button><button id="resetGraph">Reset</button></div>
 </div></section>
-<section id="activity"><div class="row"><h2>Solve activity</h2><select id="period" aria-label="Activity period"><option value="365">Last 12 months</option><option value="90">Last 90 days</option><option value="30">Last 30 days</option></select></div>
+<section id="activity"><div class="row"><h2>Solve activity</h2><button id="insights">Insights</button><select id="period" aria-label="Activity period"><option value="365">Last 12 months</option><option value="90">Last 90 days</option><option value="30">Last 30 days</option></select></div>
 <div class="activityBody"><div id="scroll"><div id="grid"></div></div>
 <div class="chartInfo"><div id="summary"></div>
 <div id="legend" aria-label="Daily solves"><span>0</span><span>1</span><span>2</span><span>3–5</span><span>6+</span></div></div></div></section>
@@ -20,6 +25,13 @@
 <div id="week" role="group" aria-label="Daily solves by difficulty"></div></div></section>
 <section id="log"><div class="row"><h2>Daily log</h2><input type="date" id="date" aria-label="View day"></div><div id="daily" tabindex="0" role="region" aria-label="Daily solves"></div><button id="more">Show earlier days</button></section></div>
 <footer><span id="zone"></span> · First accepted solutions only <a href="https://github.com/msaimanish/forceboard">GitHub</a></footer></main>
+<dialog id="report" aria-labelledby="reportTitle">
+<div class="row"><h2 id="reportTitle">Practice insights</h2><button id="closeReport">Close</button></div>
+<small id="reportDates"></small>
+<div id="metrics"></div>
+<h3>Difficulty mix</h3><div id="mix"></div>
+<h3>Most practiced topics</h3><small>Choose a topic to find unsolved problems.</small>
+<div id="topics"></div></dialog>
 <dialog id="preferences" aria-labelledby="heading"><form id="options">
 <h2 id="heading">Settings</h2>
 <label>Codeforces handle<input required id="username" autocomplete="off" autocapitalize="none" spellcheck="false" pattern="[A-Za-z0-9_.\-]+" maxlength="24"></label>

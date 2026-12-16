@@ -21,7 +21,26 @@ function theme(dark){
  store.mode=dark?'dark':'light'
 }
 theme(store.mode==='dark')
-$('theme').onclick=()=>theme(store.mode!=='dark')
+let transitioning=false
+$('theme').onclick=async()=>{
+ if(transitioning)return
+ const dark=store.mode!=='dark'
+ const root=document.documentElement
+ if(!document.startViewTransition||window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+  theme(dark);return
+ }
+ const {left,top,width,height}=$('theme').getBoundingClientRect()
+ const x=left+width/2,y=top+height/2
+ const radius=Math.ceil(Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y)))
+ root.style.setProperty('--origin',x+'px '+y+'px')
+ root.style.setProperty('--radius',radius+'px')
+ transitioning=true
+ try{
+  const transition=document.startViewTransition(()=>theme(dark))
+  await transition.finished
+ }catch{theme(dark)}
+ finally{transitioning=false}
+}
 function avatar(user){
  $('initials').textContent=handle.slice(0,2).toUpperCase()
  const photo=$('photo')
@@ -71,7 +90,7 @@ function showTip(button,text){
 $('scroll').onscroll=hideTip
 document.addEventListener('scroll',hideTip)
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideTip()})
-let view={range:'auto',interval:1,graphic:true,spin:true,structure:'graph',...JSON.parse(store.display||'{}')}
+let view={range:'auto',interval:1,graphic:true,spin:true,cycle:0,speed:1,structure:'graph',...JSON.parse(store.display||'{}')}
 function applyView(){
  $('period').value=view.range==='auto'?(window.matchMedia?.('(max-width: 940px)').matches?'90':'365'):view.range
  $('visual').hidden=!view.graphic
@@ -207,7 +226,7 @@ function week(d){
 $('backToday').onclick=()=>choose(today)
 function list(){
  const d=selected||today
- $('find').disabled=!data
+ $('insights').disabled=$('find').disabled=!data
  $('plan').value=$('date').value=d
  const items=days[d]||[]
  const breakdownForDay=breakdown(items)
@@ -239,7 +258,7 @@ function list(){
 }
 setInterval(()=>{if(currentDay()!==today)render()},30000)
 function autoSync(){
- if(view.interval&&document.visibilityState==='visible'&&!dialog.open&&!library.open&&!picker.open&&!$('refresh').disabled&&
+ if(view.interval&&document.visibilityState==='visible'&&!dialog.open&&!library.open&&!picker.open&&!$('report').open&&!$('refresh').disabled&&
     (!data||Date.now()-data.time>=view.interval*60000))sync()
 }
 setInterval(autoSync,30000)
@@ -309,7 +328,7 @@ $('options').onsubmit=e=>{
   return $('error').textContent='Easy must start below Medium, and Medium below Hard.'
  }
  const changes={name:$('username').value,goals:next,limits:nextLimits,timezone:$('timezone').value,
-  display:{range:$('range').value,interval:Number($('interval').value),graphic:$('graphic').checked,spin:$('spin').checked,structure:$('structure').value}}
+  display:{...view,range:$('range').value,interval:Number($('interval').value),graphic:$('graphic').checked,spin:$('spin').checked,structure:$('structure').value}}
  if(changes.name===handle){
   saveOptions(changes);render()
  }else sync(changes)
@@ -481,7 +500,7 @@ function suggest(){
  $('pickStatus').textContent=suggestions.length?rangeNames(limits)[level]+' · Unsolved':'No matches. Try another range or topic.'
  $('shuffle').disabled=size<=3
 }
-async function loadSuggestions(){
+async function loadSuggestions(topic=''){
  if(!catalog){
   $('pickStatus').textContent='Loading Codeforces problems…'
   $('shuffle').disabled=$('pickLevel').disabled=$('pickTag').disabled=true
@@ -498,19 +517,59 @@ async function loadSuggestions(){
    $('shuffle').disabled=$('pickLevel').disabled=$('pickTag').disabled=false
   }
  }
+ if(topic)$('pickTag').value=topic
  $('shuffle').textContent='Shuffle'
  suggest()
 }
-$('find').onclick=()=>{
+function openPicker(topic=''){
  const counts=breakdown(days[today]||[])
  const next=goals.findIndex((goal,i)=>counts[i]<goal)
  $('pickLevel').innerHTML=levels.slice(0,3).map((level,i)=>'<option value="'+i+'">'+level+'</option>').join('')
  $('pickLevel').value=String(Math.max(next,0))
  $('pickTag').value=''
  picker.showModal()
- loadSuggestions()
+ loadSuggestions(topic)
 }
-$('shuffle').onclick=loadSuggestions
+$('find').onclick=()=>openPicker()
+$('shuffle').onclick=()=>loadSuggestions()
 $('pickLevel').onchange=$('pickTag').onchange=suggest
 $('closePicker').onclick=()=>picker.close()
+// Compare equal-length calendar windows in the active handle's chosen time zone.
+function periodStats(end,n){
+ const counts=[0,0,0,0],tags=new Map()
+ let total=0,streak=0,longest=0,goalDays=0,active=0
+ for(let i=n-1;i>=0;i--){
+  const items=days[key(end-i*day)]||[]
+  const split=breakdown(items)
+  split.forEach((count,j)=>counts[j]+=count)
+  total+=items.length
+  if(items.length){active++;streak++}else streak=0
+  longest=Math.max(streak,longest)
+  if(goals.every((goal,j)=>split[j]>=goal))goalDays++
+  for(const p of items)for(const tag of p.tags||[]){
+   if(!tag.startsWith('*'))tags.set(tag,(tags.get(tag)||0)+1)
+  }
+ }
+ return {total,active,longest,goalDays,counts,topics:[...tags].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,6)}
+}
+$('insights').onclick=()=>{
+ const n=Number($('period').value),end=stamp(today)
+ const current=periodStats(end,n),previous=periodStats(end-n*day,n)
+ $('reportDates').textContent=label(key(end-(n-1)*day))+' – '+label(today)+' · vs. prior '+n+' days'
+ $('metrics').innerHTML=[['total','Solved'],['active','Active days'],['longest','Longest streak (days)'],['goalDays','Goals met (days)']].map(([field,name])=>{
+  const delta=current[field]-previous[field]
+  return '<div>'+name+'<b>'+current[field]+' <small>'+(delta>0?'+':'')+(delta||'No change')+'</small></b></div>'
+ }).join('')
+ $('mix').innerHTML=levels.map((level,i)=>'<div><span>'+level+'</span><span class="meter"><span class="tone'+i+'" style="width:'+100*current.counts[i]/(current.total||1)+'%"></span></span><b>'+current.counts[i]+'</b></div>').join('')
+ $('topics').replaceChildren()
+ if(!current.topics.length)$('topics').textContent='No tagged solves in this period.'
+ for(const [tag,count] of current.topics){
+  const button=document.createElement('button')
+  button.textContent=tag+' · '+count
+  button.onclick=()=>{$('report').close();openPicker(tag)}
+  $('topics').append(button)
+ }
+ $('report').showModal()
+}
+$('closeReport').onclick=()=>$('report').close()
 render();sync()

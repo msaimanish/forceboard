@@ -28,6 +28,9 @@ test('sync rebuilds practice goals from distinct daily solves per profile',async
  run("choose('2026-12-16')")
  assert.equal(elements.count.textContent,'10 solved · 3 to go')
  assert.equal(elements.weeklyTotal.textContent,'10 solved')
+ assert.equal(run("periodStats(stamp('2026-12-16'),30).total"),10)
+ assert.equal(run("periodStats(stamp('2026-12-15'),30).total"),0)
+ assert.equal(run("periodStats(stamp('2026-12-16'),30).goalDays"),0)
  assert.equal(run("JSON.stringify(breakdown(days['2026-12-16']))"),'[5,3,1,1]')
  assert.equal(elements.plan.value,elements.date.value)
  assert.match(elements.excluded.textContent,/1 of 10/)
@@ -44,6 +47,7 @@ test('sync rebuilds practice goals from distinct daily solves per profile',async
  ratings=[800,900,1000,1100,1200,1300,1400,1400,1500,1700]
  await run('sync()')
  assert.equal(elements.count.textContent,'10 solved · Goal reached')
+ assert.equal(run("periodStats(stamp('2026-12-16'),30).goalDays"),1)
  ratings.push(900,1800)
  await run('sync()')
  assert.equal(elements.count.textContent,'12 solved · Goal reached')

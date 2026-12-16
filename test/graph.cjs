@@ -5,13 +5,14 @@ const fs=require('node:fs')
 const path=require('node:path')
 function setup(){
  const elements={}
- const getElementById=id=>elements[id]??={getContext:()=>({}),setAttribute(){}}
+ const getElementById=id=>elements[id]??={getContext:()=>({}),setAttribute(){},style:{},addEventListener(){},querySelector:()=>null}
  class Observer{observe(){}}
- const context={document:{getElementById,addEventListener(){}},ResizeObserver:Observer,MutationObserver:Observer,IntersectionObserver:Observer,clearInterval,performance,
+ let pulse,now=0
+ const context={store:{},setInterval:fn=>{pulse=fn;return 1},document:{getElementById,addEventListener(){},querySelector:()=>null},ResizeObserver:Observer,MutationObserver:Observer,IntersectionObserver:Observer,clearInterval,performance:{now:()=>now},
   requestAnimationFrame:()=>1,view:{structure:'graph',graphic:true,spin:true},matchMedia:()=>({addEventListener(){}})}
  context.window=context
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../dist/graph.js'),'utf8'),context)
- return {elements,configure:context.configureStructure}
+ return {elements,configure:context.configureStructure,advance(ms){for(let i=0;i<ms;i+=100){now+=100;pulse()}}}
 }
 test('graph traversal visits every vertex once from any start',()=>{
  const {elements}=setup()
@@ -75,4 +76,28 @@ test('stack, queue and linked list preserve their removal order',()=>{
  assert.equal(elements.step.disabled,true)
  configure({structure:'tree'})
  assert.equal(elements.step.disabled,false)
+})
+test('dashboard selection wraps, cycles and respects pause and step back',()=>{
+ const {elements,advance}=setup()
+ elements.prevStructure.onclick()
+ assert.equal(elements.quickStructure.value,'list')
+ elements.nextStructure.onclick()
+ assert.equal(elements.quickStructure.value,'graph')
+ elements.cycle.value='10'
+ elements.cycle.onchange()
+ advance(10200)
+ assert.equal(elements.quickStructure.value,'tree')
+ elements.step.onclick()
+ elements.step.onclick()
+ assert.equal(elements.route.textContent,'1 → 2')
+ elements.undo.onclick()
+ assert.equal(elements.route.textContent,'1')
+ advance(10000)
+ assert.equal(elements.quickStructure.value,'tree')
+ advance(5000)
+ assert.equal(elements.quickStructure.value,'heap')
+ elements.cycle.value='0'
+ elements.cycle.onchange()
+ advance(65000)
+ assert.equal(elements.quickStructure.value,'heap')
 })

@@ -20,13 +20,15 @@ Use **Find problems** to choose up to three unsolved Codeforces problems. The pi
 ## Explore the dashboard
 
 - **Profile** shows your public Codeforces photo and falls back to initials if unavailable.
-- **Settings → 3D visualization** switches between a graph, binary tree, binary heap, stack, queue and linked list. Your selection and auto-rotation preference persist in the browser. Rotation pauses during playback, on mouse hover and briefly after interaction. System reduced-motion preferences disable automatic rotation.
+- **3D viewer** lets you pick any of the six structures directly or use the previous and next buttons. **Auto-cycle** is off by default. Choose 10, 20, 30 or 60 seconds to switch automatically. The progress line pauses during playback, dragging, dialogs and while the viewer is offscreen. Switching structures resets the demonstration. Your manual selection, interval and playback speed persist in this browser.
+- **Auto-rotate** in Settings controls the camera independently of auto-cycle. Reduced-motion preferences disable camera rotation and the theme reveal. The theme button switches palettes with a circular reveal in browsers supporting View Transitions.
+- **Insights** compares your selected activity period with the preceding period of equal length. It includes active days, longest streak within each window, days meeting your current goals, and difficulty mix. Select a topic to practice unsolved problems with that tag. One solve may count toward several topics.
 - **Problems → Solved** searches first accepted solves by ID, name or tag. **To retry** lists attempted problems without an accepted submission, with failed attempt counts and the most recent failure. A successful sync removes solved problems from this list. Filter by difficulty or topic, sort by date or rating and export the current results as CSV.
 - **Settings** also lets you hide the visualization, set the default chart range and choose manual refresh or a 1, 5 or 15 minute interval.
 
 ## Try an algorithm
 
-Drag to rotate, or focus the visualization and use the arrow keys. For traversal and heap construction, use **Run** for playback, **Step** to advance one operation, and **Reset** to return to the initial view.
+Drag to rotate, or focus the visualization and use the arrow keys. For traversal and heap construction, use **Run** for playback, **Step** to advance one operation, the curved arrow to step back, the speed menu for 0.5×, 1× or 2× playback, and **Reset** to return to the initial view.
 
 | Structure | Controls |
 | --- | --- |
