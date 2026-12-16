@@ -230,3 +230,20 @@ dialog legend{margin-bottom:10px;font-weight:700}
 #options{gap:12px}
 #algorithm{min-width:0;max-width:130px}
 @media(max-width:420px){#algorithm{padding-left:6px;max-width:108px;font-size:12px}.controls button{font-size:12px}#options .check{font-size:13px}}
+.controls{flex-wrap:wrap}
+#preferences{width:min(94vw,470px)}
+#preferences fieldset input{padding-inline:8px}
+#options>div:last-child{position:sticky;bottom:-24px;background:var(--panel);padding:12px 0;border-top:1px solid var(--line);z-index:1}
+#preview{font:13px 'DM Mono',monospace;color:var(--muted);line-height:1.55}
+#restore{justify-self:start;padding:4px 0;color:var(--accent);border:none;background:none}
+.practiceTools{margin-top:10px;flex-wrap:wrap;gap:6px}
+.practiceTools button{padding:8px 10px;font-size:13px}
+#find{background:var(--hero);color:var(--accent)}
+#picker{width:min(94vw,620px)}
+#picker[open]{display:grid;gap:16px}
+#suggestions .item>div,#results .item>div{min-width:0;flex:1}
+#suggestions small{display:block;margin-top:4px;overflow-wrap:anywhere}
+.item .star{font-size:22px;min-width:34px}
+.item .star[aria-pressed=true]{color:var(--accent)}
+.item .star:hover{background:var(--hero)}
+#picker .pair select,#collection .pair select{font-size:14px}

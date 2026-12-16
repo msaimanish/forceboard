@@ -1,7 +1,8 @@
 const $=id=>document.getElementById(id), store=localStorage
 let handle=store.activeHandle||defaults.handle
 const prefs=name=>'preferences:'+name.toLowerCase()
-let {goals,timezone}=JSON.parse(store[prefs(handle)]||'null')||defaults
+const standardLimits=defaults.limits||[800,1100,1500]
+let {goals,timezone,limits=standardLimits}=JSON.parse(store[prefs(handle)]||'null')||defaults
 const day=86400000, key=t=>new Date(t).toISOString().slice(0,10)
 function wall(t){
  return t+(timezone==='local'?-new Date(t).getTimezoneOffset()*60000:19800000)
@@ -151,11 +152,15 @@ $('more').onclick=()=>{
  log()
  panel.scrollTop=previousHeight-36
 }
+function validLimits(values){
+ return values.length===3&&values.every((n,i)=>Number.isInteger(n)&&n>=1&&n<=9999&&(!i||n>values[i-1]))
+}
+function rangeNames([easy,medium,hard]){
+ return [easy+'–'+(medium-1),medium+'–'+(hard-1),hard+'+']
+}
 function difficulty(rating){
- if(rating>=800 && rating<1100)return 0
- if(rating>=1100 && rating<1500)return 1
- if(rating>=1500)return 2
- return -1
+ if(!Number.isFinite(rating)||rating<limits[0])return -1
+ return rating<limits[1]?0:rating<limits[2]?1:2
 }
 const levels=['Easy','Medium','Hard','Other']
 function breakdown(items){
@@ -202,6 +207,7 @@ function week(d){
 $('backToday').onclick=()=>choose(today)
 function list(){
  const d=selected||today
+ $('find').disabled=!data
  $('plan').value=$('date').value=d
  const items=days[d]||[]
  const breakdownForDay=breakdown(items)
@@ -215,7 +221,7 @@ function list(){
  $('count').classList.toggle('met',reached)
  $('bar').max=target;$('bar').value=total
  $('tasks').replaceChildren()
- const ranges=['800 ≤ R < 1100','1100 ≤ R < 1500','R ≥ 1500']
+ const ranges=rangeNames(limits)
  ;['Easy','Medium','Hard'].forEach((level,i)=>{
   const goal=goals[i],n=counts[i]
   const row=document.createElement('div')
@@ -233,7 +239,7 @@ function list(){
 }
 setInterval(()=>{if(currentDay()!==today)render()},30000)
 function autoSync(){
- if(view.interval&&document.visibilityState==='visible'&&!dialog.open&&!library.open&&!$('refresh').disabled&&
+ if(view.interval&&document.visibilityState==='visible'&&!dialog.open&&!library.open&&!picker.open&&!$('refresh').disabled&&
     (!data||Date.now()-data.time>=view.interval*60000))sync()
 }
 setInterval(autoSync,30000)
@@ -245,7 +251,23 @@ async function api(path){
  return body.result
 }
 const dialog=$('preferences')
-const inputs=[...dialog.querySelectorAll('input[type=number]')]
+const inputs=[...dialog.querySelectorAll('#targets input')]
+const cutoffs=[...dialog.querySelectorAll('#limits input')]
+function previewLimits(){
+ const values=cutoffs.map(f=>f.valueAsNumber)
+ $('preview').textContent=validLimits(values)?rangeNames(values).map((range,i)=>levels[i]+' '+range).join(' · '):
+  'Enter increasing minimums from 1 to 9999.'
+}
+function fillLimits(values){
+ cutoffs.forEach((field,i)=>field.value=values[i])
+ previewLimits()
+}
+$('limits').oninput=previewLimits
+$('restore').onclick=()=>fillLimits(standardLimits)
+$('editGoals').onclick=()=>{
+ $('settings').onclick()
+ cutoffs[0].focus()
+}
 $('settings').onclick=()=>{
  $('range').value=view.range
  $('interval').value=view.interval
@@ -253,14 +275,17 @@ $('settings').onclick=()=>{
  $('spin').checked=view.spin
  $('structure').value=view.structure
  $('username').value=handle
+ fillLimits(limits)
  inputs.forEach((field,i)=>field.value=goals[i])
  $('timezone').value=timezone
  $('error').textContent=''
  dialog.showModal()
+ dialog.scrollTop=0
 }
 $('username').onchange=()=>{
- const saved=JSON.parse(store[prefs($('username').value)]||'null')
+ const saved=JSON.parse(store[prefs($('username').value)]||'null')||defaults
  if(saved){
+  fillLimits(saved.limits||standardLimits)
   inputs.forEach((field,i)=>field.value=saved.goals[i])
   $('timezone').value=saved.timezone
  }
@@ -278,18 +303,23 @@ $('options').onsubmit=e=>{
  e.preventDefault()
  const next=inputs.map(field=>field.valueAsNumber)
  if(!next.some(Boolean))return $('error').textContent='Choose at least one daily problem.'
- const changes={name:$('username').value,goals:next,timezone:$('timezone').value,
+ const nextLimits=cutoffs.map(field=>field.valueAsNumber)
+ if(!validLimits(nextLimits)){
+  cutoffs[0].focus()
+  return $('error').textContent='Easy must start below Medium, and Medium below Hard.'
+ }
+ const changes={name:$('username').value,goals:next,limits:nextLimits,timezone:$('timezone').value,
   display:{range:$('range').value,interval:Number($('interval').value),graphic:$('graphic').checked,spin:$('spin').checked,structure:$('structure').value}}
  if(changes.name===handle){
   saveOptions(changes);render()
  }else sync(changes)
 }
 function saveOptions(changes){
- goals=changes.goals;timezone=changes.timezone
+ goals=changes.goals;timezone=changes.timezone;limits=changes.limits||standardLimits
  if(changes.display){
   view=changes.display;store.display=JSON.stringify(view);applyView()
  }
- store[prefs(handle)]=JSON.stringify({goals,timezone})
+ store[prefs(handle)]=JSON.stringify({goals,timezone,limits})
  store.activeHandle=handle
  selected=logStart='';limit=7;$('daily').scrollTop=0
  dialog.close()
@@ -343,6 +373,7 @@ function retryRows(history){
  return [...attempts.values()].filter(p=>!solvedIds.has(p.id))
 }
 function problemRows(){
+ if($('bucket').value==='saved')return savedProblems().map(p=>({...p,date:key(wall(p.t*1000))}))
  if($('bucket').value==='retry')return (data?.retries||[]).map(p=>({...p,date:key(wall(p.t*1000))}))
  return solvedRows()
 }
@@ -367,9 +398,10 @@ function filterProblems(){
  $('results').scrollTop=0
 }
 function appendResults(){
+ const saved=new Set(savedProblems().map(p=>p.id))
  const chunk=matches.slice(shown,shown+40)
  $('results').insertAdjacentHTML('beforeend',chunk.map(p=>
-  '<div class="item"><div>'+link(p)+'<small>'+esc([label(p.date),...(p.count?[p.count+' attempt'+(p.count===1?'':'s'),p.verdict]:[]),...(p.tags||[])].join(' · '))+'</small></div>'+ratingBadge(p)+'</div>').join(''))
+  '<div class="item"><div>'+link(p)+'<small>'+esc([label(p.date),...(p.count?[p.count+' attempt'+(p.count===1?'':'s'),p.verdict]:[]),...(p.tags||[])].join(' · '))+'</small></div>'+ratingBadge(p)+star(p,saved)+'</div>').join(''))
  shown+=chunk.length
  $('nextResults').hidden=shown>=matches.length
 }
@@ -400,4 +432,85 @@ $('export').onclick=()=>{
  a.href=url;a.download=handle+'-'+$('bucket').value+'.csv';a.click()
  setTimeout(()=>URL.revokeObjectURL(url),10000)
 }
+// Bookmarks are independent of synced submissions and scoped to a handle.
+function savedKey(){return 'saved:'+handle.toLowerCase()}
+function savedProblems(){return JSON.parse(store[savedKey()]||'[]')}
+function star(p,saved){
+ const on=saved.has(p.id)
+ return '<button class="star" data-id="'+p.id+'" aria-pressed="'+on+'" aria-label="'+(on?'Unsave ':'Save ')+p.id+'">'+(on?'★':'☆')+'</button>'
+}
+let suggestions=[],catalog=null
+function toggleSaved(e){
+ const button=e.target.closest('.star')
+ if(!button)return
+ const id=button.dataset.id
+ const p=[...suggestions,...matches].find(p=>p.id===id)
+ if(!p)return
+ const saved=savedProblems()
+ const index=saved.findIndex(p=>p.id===id)
+ if(index<0)saved.unshift({id,name:p.name,rating:p.rating,tags:p.tags,t:Math.floor(Date.now()/1000)})
+ else saved.splice(index,1)
+ try{store[savedKey()]=JSON.stringify(saved)}catch{return alert('Unable to save. Check browser storage.')}
+ if(library.open&&$('bucket').value==='saved')return filterProblems()
+ button.setAttribute('aria-pressed',index<0)
+ button.setAttribute('aria-label',(index<0?'Unsave ':'Save ')+id)
+ button.textContent=index<0?'★':'☆'
+}
+$('results').onclick=$('suggestions').onclick=toggleSaved
+const picker=$('picker')
+function candidates(problems,level,topic){
+ return problems.filter(p=>p.contestId&&p.type==='PROGRAMMING'&&difficulty(p.rating)===level&&
+  !solved.has(p.contestId+p.index)&&!p.tags?.includes('*special')&&(!topic||p.tags?.includes(topic)))
+}
+function suggest(){
+ if(!catalog)return
+ const level=Number($('pickLevel').value)
+ const pool=candidates(catalog,level,$('pickTag').value)
+ const size=pool.length
+ const previous=new Set(suggestions.map(p=>p.id))
+ const fresh=pool.filter(p=>!previous.has(p.contestId+p.index))
+ const options=fresh.length>=3?fresh:pool
+ suggestions=[]
+ while(options.length&&suggestions.length<3){
+  const [p]=options.splice(Math.floor(Math.random()*options.length),1)
+  suggestions.push({...p,id:p.contestId+p.index})
+ }
+ const saved=new Set(savedProblems().map(p=>p.id))
+ $('suggestions').innerHTML=suggestions.map(p=>'<div class="item"><div>'+link(p)+'<small>'+
+  esc(p.tags.join(' · '))+'</small></div>'+ratingBadge(p)+star(p,saved)+'</div>').join('')
+ $('pickStatus').textContent=suggestions.length?rangeNames(limits)[level]+' · Unsolved':'No matches. Try another range or topic.'
+ $('shuffle').disabled=size<=3
+}
+async function loadSuggestions(){
+ if(!catalog){
+  $('pickStatus').textContent='Loading Codeforces problems…'
+  $('shuffle').disabled=$('pickLevel').disabled=$('pickTag').disabled=true
+  try{
+   const result=await api('problemset.problems')
+   catalog=result.problems
+   const tags=[...new Set(catalog.flatMap(p=>p.tags))].filter(t=>!t.startsWith('*')).sort()
+   $('pickTag').innerHTML='<option value="">All topics</option>'+tags.map(tag=>'<option>'+esc(tag)+'</option>').join('')
+  }catch{
+   $('pickStatus').textContent='Codeforces unavailable. Try again in a moment.'
+   $('shuffle').textContent='Retry'
+   return
+  }finally{
+   $('shuffle').disabled=$('pickLevel').disabled=$('pickTag').disabled=false
+  }
+ }
+ $('shuffle').textContent='Shuffle'
+ suggest()
+}
+$('find').onclick=()=>{
+ const counts=breakdown(days[today]||[])
+ const next=goals.findIndex((goal,i)=>counts[i]<goal)
+ $('pickLevel').innerHTML=levels.slice(0,3).map((level,i)=>'<option value="'+i+'">'+level+'</option>').join('')
+ $('pickLevel').value=String(Math.max(next,0))
+ $('pickTag').value=''
+ picker.showModal()
+ loadSuggestions()
+}
+$('shuffle').onclick=loadSuggestions
+$('pickLevel').onchange=$('pickTag').onchange=suggest
+$('closePicker').onclick=()=>picker.close()
 render();sync()

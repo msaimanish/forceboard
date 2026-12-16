@@ -11,22 +11,31 @@
 
 Forceboard checks the handle with Codeforces before switching. If the request fails, check the spelling and retry after a few seconds. By default, the visible dashboard checks for updates about once a minute. Use the refresh button for an immediate sync.
 
+## Customize practice
+
+Open **Practice list → Edit goals & ratings** or **Settings**. Daily goals are problem counts. Minimum ratings are inclusive and must increase from Easy to Medium to Hard. Changing Medium to 1200 makes 1100 Easy. The preview shows the resulting ranges before you save. **Reset rating limits** restores the configured defaults. Saving recalculates historical progress, including heatmap goal markers, for the selected handle.
+
+Use **Find problems** to choose up to three unsolved Codeforces problems. The picker starts with the first unfinished difficulty for today, and you can change difficulty, filter by topic and shuffle. Star a suggestion or library entry to keep it in **Problems → Saved**. Bookmarks stay in this browser per handle, even after you solve the problem.
+
 ## Explore the dashboard
 
 - **Profile** shows your public Codeforces photo and falls back to initials if unavailable.
-- **Settings → 3D visualization** switches between a graph, binary tree and binary heap. Your selection and auto-rotation preference persist in the browser. Rotation pauses during playback, on mouse hover and briefly after interaction. System reduced-motion preferences disable automatic rotation.
+- **Settings → 3D visualization** switches between a graph, binary tree, binary heap, stack, queue and linked list. Your selection and auto-rotation preference persist in the browser. Rotation pauses during playback, on mouse hover and briefly after interaction. System reduced-motion preferences disable automatic rotation.
 - **Problems → Solved** searches first accepted solves by ID, name or tag. **To retry** lists attempted problems without an accepted submission, with failed attempt counts and the most recent failure. A successful sync removes solved problems from this list. Filter by difficulty or topic, sort by date or rating and export the current results as CSV.
 - **Settings** also lets you hide the visualization, set the default chart range and choose manual refresh or a 1, 5 or 15 minute interval.
 
 ## Try an algorithm
 
-Drag to rotate, or focus the visualization and use the arrow keys. Use **Run** for playback, **Step** to advance one operation, and **Reset** to return to the initial view.
+Drag to rotate, or focus the visualization and use the arrow keys. For traversal and heap construction, use **Run** for playback, **Step** to advance one operation, and **Reset** to return to the initial view.
 
 | Structure | Controls |
 | --- | --- |
 | Graph | Pick a starting vertex by clicking it or pressing 1–9. Compare breadth-first and depth-first traversal. |
 | Binary tree | Compare inorder, preorder, postorder and level order. The visit sequence appears above the tree. |
 | Binary heap | Choose min or max heap. Each step performs one bottom-up heap construction swap and updates the array above the heap. |
+| Stack | Push and pop at the top. The demo holds five nodes. |
+| Queue | Enqueue at the back and dequeue from the front. The demo holds seven nodes. |
+| Linked list | Append a node, remove the head or reverse the links. The demo holds seven nodes. |
 
 ## Read your progress
 
@@ -35,13 +44,13 @@ Drag to rotate, or focus the visualization and use the arrow keys. Use **Run** f
 - **Weekly activity** shows the selected Monday–Sunday week. Hover a bar for the difficulty breakdown or select a day to update both panels. A gold dot on the heatmap marks days that meet all current goals.
 - **Settings** remembers goals and time zone per handle. Changing the time zone regroups both views.
 
-| Goal | Daily target | Problem rating |
+| Goal | Default target | Default rating |
 | --- | ---: | --- |
 | Easy | 3 | 800 ≤ R < 1100 |
 | Medium | 5 | 1100 ≤ R < 1500 |
 | Hard | 2 | R ≥ 1500 |
 
-Unrated problems and ratings below 800 count toward daily totals only. A newly assigned rating can change practice progress on the next sync.
+Unrated problems and ratings below the Easy minimum count toward daily totals only. A newly assigned rating can change practice progress on the next sync.
 
 The selected handle, preferences and last successful profile snapshot live in browser storage. Clearing site data resets preferences. Solve history and practice counts are rebuilt from Codeforces.
 
@@ -65,6 +74,7 @@ Fork the repository, then edit [dist/config.js](dist/config.js) to choose the de
 window.defaults = {
   handle: 'your_handle',
   goals: [2, 2, 1], // Easy, Medium, Hard
+  limits: [800, 1100, 1500], // Minimum ratings
   timezone: 'local' // or 'Asia/Kolkata'
 }
 ```

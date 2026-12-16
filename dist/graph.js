@@ -8,6 +8,9 @@
  const treePoints=[[0,-65,0],[-83,-6,-16],[83,-6,16],[-130,59,18],[-39,59,-18],[39,59,-18],[130,59,18]]
  const treeEdges=treePoints.slice(1).map((_,i)=>[Math.floor(i/2),i+1])
  const modes={
+  stack:{title:'Stack · LIFO',actions:['Push','Pop']},
+  queue:{title:'Queue · FIFO',actions:['Enqueue','Dequeue']},
+  list:{title:'Linked list',actions:['Append','Remove head']},
   graph:{title:'Graph traversal',algorithms:['BFS','DFS']},
   tree:{title:'Binary tree',algorithms:['Inorder','Preorder','Postorder','Level order']},
   heap:{title:'Build a heap',algorithms:['Min heap','Max heap']}
@@ -41,6 +44,34 @@
   if(!frame){lastTime=0;frame=requestAnimationFrame(rotate)}
  }
  function rest(){holdUntil=performance.now()+4500}
+ let sequence=0
+ function redrawLinear(){
+  const n=labels.length,stack=mode==='stack'
+  start=stack?n-1:0
+  points=labels.map((_,i)=>{
+   const offset=i-(n-1)/2
+   if(stack)return [offset*11,-offset*36,-offset*14]
+   return [offset*Math.min(74,296/Math.max(n-1,1)),mode==='list'?Math.sin(i*1.45)*38:0,Math.cos(i*1.45)*24]
+  })
+  edges=points.slice(1).map((_,i)=>[i,i+1])
+  const [add,remove]=modes[mode].actions
+  el('run').textContent=add
+  el('step').textContent=remove
+  el('run').disabled=n>=(stack?5:7)
+  el('step').disabled=n===0
+  el('reverse').disabled=n<2
+  el('route').textContent=!n?'Empty':stack?'Top · '+labels.slice().reverse().join(' → '):
+   (mode==='list'?'Head':'Front')+' · '+labels.join(' → ')
+  draw()
+ }
+ function operate(add){
+  rest()
+  if(add)labels.push(++sequence)
+  else if(mode==='stack')labels.pop()
+  else labels.shift()
+  redrawLinear()
+ }
+ el('reverse').onclick=()=>{rest();labels.reverse();redrawLinear()}
  function configure(options){
   settings=options
   if(!settings.graphic)stop()
@@ -50,8 +81,12 @@
    points=mode==='graph'?graphPoints:treePoints
    edges=mode==='graph'?graphEdges:treeEdges
    el('structureTitle').textContent=modes[mode].title
-   el('algorithm').innerHTML=modes[mode].algorithms.map(a=>'<option>'+a+'</option>').join('')
-   el('algorithm').value=modes[mode].algorithms[0]
+   const algorithms=modes[mode].algorithms||[]
+   el('algorithm').hidden=!algorithms.length
+   el('reverse').hidden=mode!=='list'
+   el('run').disabled=el('step').disabled=false
+   el('algorithm').innerHTML=algorithms.map(a=>'<option>'+a+'</option>').join('')
+   el('algorithm').value=algorithms[0]||''
    canvas.setAttribute('aria-label',modes[mode].title+'. Drag or use arrow keys to rotate.'+(mode==='graph'?' Choose a starting node with keys 1 through 9.':''))
    reset()
   }else update()
@@ -139,6 +174,16 @@
    ctx.strokeStyle=lit?(dark?'#a6edcb':'#18775e'):(dark?'#aa96de99':'#7564a58a')
    ctx.lineWidth=lit?3:1.6;ctx.stroke()
   }
+  if(mode==='list'||mode==='queue'){
+   for(const [i,j] of edges){
+    const a=projected[i],b=projected[j],angle=Math.atan2(b.y-a.y,b.x-a.x)
+    ctx.save()
+    ctx.translate((a.x+b.x)/2,(a.y+b.y)/2)
+    ctx.rotate(angle)
+    ctx.beginPath();ctx.moveTo(-4,-5);ctx.lineTo(3,0);ctx.lineTo(-4,5)
+    ctx.strokeStyle=dark?'#c0a7ff':'#583cb1';ctx.lineWidth=2;ctx.stroke();ctx.restore()
+   }
+  }
   projected.sort((a,b)=>a.z-b.z)
   for(const {x,y,r,i} of projected){
    const current=i===(visited?order[visited-1]:start)
@@ -159,6 +204,7 @@
   }
  }
  function update(){
+  if(modes[mode].actions)return redrawLinear()
   const hint=mode==='graph'?'Drag to rotate · Pick a node':'Drag to rotate · Start at root'
   if(mode==='heap'){
    labels=frames[visited].values
@@ -176,12 +222,18 @@
  }
  function pick(i){stop();visited=0;start=i;build();update()}
  el('run').onclick=()=>{
+  if(modes[mode].actions)return operate(true)
   if(timer){stop();rest();update();return}
   timer=setInterval(advance,680);advance()
  }
- el('step').onclick=()=>{stop();advance()}
+ el('step').onclick=()=>{if(modes[mode].actions)return operate(false);stop();advance()}
  el('algorithm').onchange=()=>pick(start)
- function reset(){phase=0;yaw=0;pitch=.15;pick(0)}
+ function reset(){
+  phase=0;yaw=0;pitch=.15
+  if(modes[mode].actions){
+   stop();order=[];visited=0;sequence=4;labels=[1,2,3,4];redrawLinear()
+  }else pick(0)
+ }
  el('resetGraph').onclick=reset
  canvas.onpointerenter=e=>hover=e.pointerType==='mouse'
  canvas.onpointerleave=()=>hover=false

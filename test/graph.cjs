@@ -54,3 +54,25 @@ test('binary tree sequences and heap swaps',()=>{
   }
  }
 })
+test('stack, queue and linked list preserve their removal order',()=>{
+ const {elements,configure}=setup()
+ const route=()=>elements.route.textContent
+ configure({structure:'stack'})
+ elements.run.onclick()
+ assert.equal(route(),'Top · 5 → 4 → 3 → 2 → 1')
+ elements.step.onclick()
+ assert.equal(route(),'Top · 4 → 3 → 2 → 1')
+ configure({structure:'queue'})
+ elements.run.onclick()
+ elements.step.onclick()
+ assert.equal(route(),'Front · 2 → 3 → 4 → 5')
+ configure({structure:'list'})
+ elements.reverse.onclick()
+ elements.step.onclick()
+ assert.equal(route(),'Head · 3 → 2 → 1')
+ for(let i=0;i<3;i++)elements.step.onclick()
+ assert.equal(route(),'Empty')
+ assert.equal(elements.step.disabled,true)
+ configure({structure:'tree'})
+ assert.equal(elements.step.disabled,false)
+})
