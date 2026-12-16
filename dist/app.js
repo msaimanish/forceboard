@@ -21,7 +21,20 @@ function theme(dark){
 }
 theme(store.mode==='dark')
 $('theme').onclick=()=>theme(store.mode!=='dark')
+function avatar(user){
+ $('initials').textContent=handle.slice(0,2).toUpperCase()
+ const photo=$('photo')
+ const url=user?.titlePhoto||user?.avatar||''
+ if(photo.dataset.source===url)return
+ photo.dataset.source=url
+ photo.hidden=true
+ if(!/^https:\/\/(userpic\.codeforces\.org|codeforces\.com)\//.test(url))return
+ photo.onload=()=>{photo.hidden=false}
+ photo.onerror=()=>{photo.hidden=true}
+ photo.src=url
+}
 function render(){
+ avatar(data?.user)
 
  today=currentDay()
  $('date').max=$('plan').max=today
@@ -57,7 +70,13 @@ function showTip(button,text){
 $('scroll').onscroll=hideTip
 document.addEventListener('scroll',hideTip)
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideTip()})
-if(window.matchMedia?.('(max-width: 940px)').matches)$('period').value='90'
+let view=JSON.parse(store.display||'null')||{range:'auto',interval:1,graphic:true}
+function applyView(){
+ $('period').value=view.range==='auto'?(window.matchMedia?.('(max-width: 940px)').matches?'90':'365'):view.range
+ $('visual').hidden=!view.graphic
+ $('hero').classList.toggle('compact',!view.graphic)
+}
+applyView()
 function chart(){
  hideTip()
  const previousScroll=$('grid').childElementCount && $('grid').dataset.period===$('period').value ? $('scroll').scrollLeft : null
@@ -213,8 +232,8 @@ function list(){
 }
 setInterval(()=>{if(currentDay()!==today)render()},30000)
 function autoSync(){
- if(document.visibilityState==='visible'&&!dialog.open&&!$('refresh').disabled&&
-    (!data||Date.now()-data.time>=60000))sync()
+ if(view.interval&&document.visibilityState==='visible'&&!dialog.open&&!library.open&&!$('refresh').disabled&&
+    (!data||Date.now()-data.time>=view.interval*60000))sync()
 }
 setInterval(autoSync,30000)
 document.addEventListener('visibilitychange',autoSync)
@@ -227,6 +246,9 @@ async function api(path){
 const dialog=$('preferences')
 const inputs=[...dialog.querySelectorAll('input[type=number]')]
 $('settings').onclick=()=>{
+ $('range').value=view.range
+ $('interval').value=view.interval
+ $('graphic').checked=view.graphic
  $('username').value=handle
  inputs.forEach((field,i)=>field.value=goals[i])
  $('timezone').value=timezone
@@ -253,7 +275,21 @@ $('options').onsubmit=e=>{
  e.preventDefault()
  const next=inputs.map(field=>field.valueAsNumber)
  if(!next.some(Boolean))return $('error').textContent='Choose at least one daily problem.'
- sync({name:$('username').value,goals:next,timezone:$('timezone').value})
+ const changes={name:$('username').value,goals:next,timezone:$('timezone').value,
+  display:{range:$('range').value,interval:Number($('interval').value),graphic:$('graphic').checked}}
+ if(changes.name===handle){
+  saveOptions(changes);render()
+ }else sync(changes)
+}
+function saveOptions(changes){
+ goals=changes.goals;timezone=changes.timezone
+ if(changes.display){
+  view=changes.display;store.display=JSON.stringify(view);applyView()
+ }
+ store[prefs(handle)]=JSON.stringify({goals,timezone})
+ store.activeHandle=handle
+ selected=logStart='';limit=7;$('daily').scrollTop=0
+ dialog.close()
 }
 async function sync(changes){
  const id=++request
@@ -269,13 +305,7 @@ async function sync(changes){
  if(id!==request)return
  const subs=history.filter(s=>s.verdict==='OK').map(({problem,creationTimeSeconds,verdict})=>({problem,creationTimeSeconds,verdict}))
  handle=user.handle
- if(changes){
-  goals=changes.goals;timezone=changes.timezone
-  store[prefs(handle)]=JSON.stringify({goals,timezone})
-  store.activeHandle=handle
-  selected=logStart='';limit=7;$('daily').scrollTop=0
-  dialog.close()
- }
+ if(changes)saveOptions(changes)
  data={user,subs,time:Date.now()};render()
  $('status').textContent='Synced '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
  try{store.snapshot=JSON.stringify(data)}catch{}
@@ -291,4 +321,51 @@ async function sync(changes){
  }finally{if(id===request)$('refresh').disabled=$('save').disabled=false}
 }
 $('refresh').onclick=()=>sync()
+const library=$('collection')
+let matches=[],shown=0
+function solvedRows(){
+ return Object.entries(days).flatMap(([date,items])=>items.map(p=>({...p,date}))).sort((a,b)=>b.t-a.t)
+}
+function filterProblems(){
+ const q=$('query').value.trim().toLowerCase(),category=$('category').value,topic=$('topic').value
+ matches=solvedRows().filter(p=>
+  (!category||category===(levels[difficulty(p.rating)]||'Other'))&&
+  (!topic||p.tags?.includes(topic))&&
+  [p.id,p.name,...(p.tags||[])].join(' ').toLowerCase().includes(q))
+ $('matches').textContent=matches.length+' problem'+(matches.length===1?'':'s')
+ $('export').disabled=!matches.length
+ $('results').innerHTML=matches.length?'':'<p>No matching solves.</p>'
+ shown=0
+ appendResults()
+ $('results').scrollTop=0
+}
+function appendResults(){
+ const chunk=matches.slice(shown,shown+40)
+ $('results').insertAdjacentHTML('beforeend',chunk.map(p=>
+  '<div class="item"><div>'+link(p)+'<small>'+esc([label(p.date),...(p.tags||[])].join(' · '))+'</small></div>'+ratingBadge(p)+'</div>').join(''))
+ shown+=chunk.length
+ $('nextResults').hidden=shown>=matches.length
+}
+$('library').onclick=()=>{
+ const topics=[...new Set(solvedRows().flatMap(p=>p.tags||[]))].sort()
+ $('topic').innerHTML='<option value="">All topics</option>'+topics.map(t=>'<option>'+esc(t)+'</option>').join('')
+ $('query').value=$('category').value=''
+ filterProblems();library.showModal();$('query').focus()
+}
+$('query').oninput=$('topic').onchange=$('category').onchange=filterProblems
+$('nextResults').onclick=appendResults
+$('dismiss').onclick=()=>library.close()
+function csvCell(value){
+ const text=String(value??'')
+ return '"'+(/^[\s]*[=+@-]/.test(text)?"'":'')+text.replaceAll('"','""')+'"'
+}
+$('export').onclick=()=>{
+ const rows=[['Date','Problem ID','Name','Rating','Difficulty','Topics'],...matches.map(p=>
+  [p.date,p.id,p.name,p.rating,levels[difficulty(p.rating)]||'Other',(p.tags||[]).join(', ')])]
+ const csv=rows.map(row=>row.map(csvCell).join(',')).join('\r\n')
+ const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}))
+ const a=document.createElement('a')
+ a.href=url;a.download=handle+'-solves.csv';a.click()
+ setTimeout(()=>URL.revokeObjectURL(url),10000)
+}
 render();sync()

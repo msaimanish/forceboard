@@ -9,7 +9,14 @@
 3. Choose your Easy, Medium and Hard targets. Set a category to zero to skip it. Keep at least one target above zero.
 4. Choose **Device time** for your local calendar or **India time** for IST, then select **Save changes**.
 
-Forceboard checks the handle with Codeforces before switching. If the request fails, check the spelling and retry after a few seconds. The visible dashboard checks for updates about once a minute. Use the refresh button for an immediate sync.
+Forceboard checks the handle with Codeforces before switching. If the request fails, check the spelling and retry after a few seconds. By default, the visible dashboard checks for updates about once a minute. Use the refresh button for an immediate sync.
+
+## Explore the dashboard
+
+- **Profile** shows your public Codeforces photo and falls back to initials if unavailable.
+- **Graph traversal** lets you drag to rotate a 3D graph and select a starting node. Choose breadth-first search (BFS) or depth-first search (DFS), then run, pause or step through the visit order. With the graph focused, arrow keys rotate it and keys 1–9 choose the starting node.
+- **Problems** searches your first accepted solves by ID, name or tag. Combine a difficulty and topic filter, then export the matching rows as CSV.
+- **Settings** can hide the graph, set the default chart range, or choose manual refresh or a 1, 5 or 15 minute interval. These display preferences apply across profiles in this browser.
 
 ## Read your progress
 
