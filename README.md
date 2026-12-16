@@ -67,6 +67,10 @@ Drag to rotate, or focus the visualization and use the arrow keys. For traversal
 
 Unrated problems and ratings below the Easy minimum count toward daily totals only. A newly assigned rating can change practice progress on the next sync.
 
+The daily challenge shows today's saved assignment immediately and checks submission status in the background. New assignments wait for a successful solve sync. The problem picker and daily card share a browser cache of the public catalog for up to three days.
+
+The contest card loads independently using a compact schedule cached on Vercel for five minutes, with stale responses allowed during revalidation. It falls back to the public Codeforces API on static hosts or if the schedule endpoint is unavailable. The endpoint processes no handles or submissions.
+
 The selected handle, preferences and last successful profile snapshot live in browser storage. Clearing site data resets preferences. Solve history and practice counts are rebuilt from Codeforces.
 
 ## Run locally

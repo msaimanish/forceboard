@@ -53,8 +53,15 @@ function avatar(user){
  photo.onerror=()=>{photo.hidden=true}
  photo.src=url
 }
+function renderProfile(user){
+ avatar(user)
+ let streak=0
+ for(let t=stamp(today)-(days[today]?0:day);days[key(t)];t-=day)streak++
+ $('bio').textContent=[[user.firstName,user.lastName].filter(Boolean).join(' '),user.city,user.country].filter(Boolean).join(' · ')
+ $('stats').innerHTML=[[solved.size,'Solved'],[days[today]?.length||0,'Today'],[streak+'d','Streak'],[user.rating||'Unrated',user.rank||'Rating']].map(([n,l])=>'<div><b>'+esc(n)+'</b>'+esc(l)+'</div>').join('')
+}
 function render(){
- avatar(data?.user)
+ if(!data)avatar()
 
  today=currentDay()
  $('date').max=$('plan').max=today
@@ -69,10 +76,7 @@ function render(){
  solved.add(id)
  ;(days[key(wall(t*1000))]??=[]).push({...p,id,t})
  }
- let streak=0
- for(let t=stamp(today)-(days[today]?0:day);days[key(t)];t-=day)streak++
- $('bio').textContent=[[user.firstName,user.lastName].filter(Boolean).join(' '),user.city,user.country].filter(Boolean).join(' · ')
- $('stats').innerHTML=[[solved.size,'Solved'],[days[today]?.length||0,'Today'],[streak+'d','Streak'],[user.rating||'Unrated',user.rank||'Rating']].map(([n,l])=>'<div><b>'+esc(n)+'</b>'+esc(l)+'</div>').join('')
+ renderProfile(user)
  }
  chart();log();list();dailyProblem()
 }
@@ -397,7 +401,9 @@ async function sync(changes){
  $('refresh').disabled=true;$('status').textContent='Syncing…'
  if(changes){$('save').disabled=true;$('error').textContent='Checking profile…'}
  try{
- const [user]=await api('user.info?handles='+encodeURIComponent(name))
+ // Check new handles before switching. On startup only submissions gate the daily pick.
+ const profile=()=>api('user.info?handles='+encodeURIComponent(name)).then(rows=>rows[0])
+ const user=changes?await profile():data?.user||{handle:name}
  if(id!==request)return
  const history=await api('user.status?handle='+encodeURIComponent(name))
  if(id!==request)return
@@ -406,6 +412,17 @@ async function sync(changes){
  if(changes)saveOptions(changes)
  verifiedDay=handle+':'+currentDay()
  data={user,subs,retries:retryRows(history),time:Date.now()};render()
+ if(!changes){
+  // Give an uncached daily catalog the next API slot before refreshing the avatar.
+  Promise.resolve(pendingCatalog).catch(()=>{}).then(()=>{
+   if(id===request)return profile()
+  }).then(fresh=>{
+   if(!fresh||id!==request)return
+   data.user=fresh
+   renderProfile(fresh)
+   try{store.snapshot=JSON.stringify(data)}catch{}
+  }).catch(()=>{})
+ }
  $('status').textContent='Synced '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
  try{store.snapshot=JSON.stringify(data)}catch{}
  }catch{
@@ -550,10 +567,27 @@ function suggest(){
 }
 // The picker and daily challenge share one public problem catalog.
 let pendingCatalog
+async function catalogSource(){
+ const url='https://codeforces.com/api/problemset.problems'
+ let cache
+ try{
+  cache=await window.caches.open('forceboard-problems-v1')
+  const cached=await cache.match(url)
+  if(cached&&Date.now()-Number(cached.headers.get('saved-at'))<3*day){
+   const problems=await cached.json()
+   if(Array.isArray(problems))return {problems}
+  }
+ }catch{} // Storage can be disabled or full.
+ const result=await api('problemset.problems')
+ if(cache&&Array.isArray(result.problems)){
+  cache.put(url,new Response(JSON.stringify(result.problems),{headers:{'saved-at':String(Date.now())}})).catch(()=>{})
+ }
+ return result
+}
 async function getCatalog(){
  if(catalog)return catalog
  if(!pendingCatalog){
-  pendingCatalog=api('problemset.problems').then(result=>{
+  pendingCatalog=catalogSource().then(result=>{
    if(!Array.isArray(result.problems))throw Error('Missing catalog')
    catalog=result.problems
    const tags=[...new Set(catalog.flatMap(p=>p.tags||[]))].filter(t=>!t.startsWith('*')).sort()
@@ -649,7 +683,9 @@ async function dailyProblem(){
  let history=readChallenges()
  showStreak(history)
  if(verifiedDay!==handle+':'+today){
-  dailyMessage('Checking your solves…')
+  const saved=history.find(p=>p.date===today)
+  if(saved)showDaily(saved,saved.solvedOn===today,true)
+  else dailyMessage('Checking your solves…')
   return
  }
  history=reconcileChallenges(history,data.subs)
@@ -679,10 +715,13 @@ async function dailyProblem(){
    return
   }
  }
+ showDaily(pick,completed)
+}
+function showDaily(pick,completed,checking=false){
  $('dailyName').textContent=pick.id+' · '+pick.name
  const level=levels[difficulty(pick.rating)]||'Other'
  $('dailyAction').innerHTML='<em class="'+level+'">'+level+' · '+pick.rating+'</em>'+
-  (completed?'<b>✓ Solved today</b>':'<a target="_blank" rel="noopener" href="https://codeforces.com/problemset/problem/'+encodeURI(pick.id.replace(/^(\d+)/,'$1/'))+'">Solve on Codeforces</a>')
+  (completed?'<b>✓ Solved today</b>':'<a target="_blank" rel="noopener" href="https://codeforces.com/problemset/problem/'+encodeURI(pick.id.replace(/^(\d+)/,'$1/'))+'">'+(checking?'Open · checking status…':'Solve on Codeforces')+'</a>')
 }
 
 async function loadSuggestions(topic=''){

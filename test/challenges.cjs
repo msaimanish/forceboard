@@ -49,3 +49,40 @@ test('contest schedule excludes ended contests, matches divisions and exports UT
  assert.ok(event.includes('TRIGGER:-PT15M'))
  assert.ok(event.includes('SUMMARY:Round\\, Div. 2'))
 })
+test('today’s saved pick appears while solves are pending, without assigning a new one',async()=>{
+ const saved={date:'2026-12-16',id:'17B',rating:1200,name:'Test'}
+ const elements={dailyName:{},dailyAction:{}}
+ const context={today:saved.date,challengeRequest:0,challengeSlot:()=>'',readChallenges:()=>[saved],
+  showStreak(){},handle:'demo',verifiedDay:'',levels:['Easy','Medium'],difficulty:()=>1,$:id=>elements[id]}
+ await vm.runInNewContext(src.slice(src.indexOf('async function dailyProblem'),src.indexOf('async function loadSuggestions'))+';dailyProblem()',context)
+ assert.equal(elements.dailyName.textContent,'17B · Test')
+ assert.match(elements.dailyAction.innerHTML,/checking status/)
+})
+test('public catalog cache skips the network until stale and survives storage denial',async()=>{
+ let calls=0,age=0
+ const cached={headers:{get:()=>Date.now()-age},json:async()=>['saved']}
+ const cache={match:async()=>cached,put:async()=>{}}
+ const context={window:{caches:{open:async()=>cache}},day:86400000,Response,api:async()=>{calls++;return {problems:['fresh']}}}
+ const load=vm.runInNewContext(src.slice(src.indexOf('async function catalogSource'),src.indexOf('async function getCatalog'))+';catalogSource',context)
+ assert.equal((await load()).problems[0],'saved')
+ assert.equal(calls,0)
+ age=4*context.day
+ assert.equal((await load()).problems[0],'fresh')
+ delete context.window.caches
+ assert.equal((await load()).problems[0],'fresh')
+ assert.equal(calls,2)
+})
+test('contest card starts immediately and falls back to Codeforces on static hosts',async()=>{
+ for(const ok of [true,false]){
+  const calls=[],elements={},row={name:'Upcoming',id:1,startTimeSeconds:Date.now()/1000+600,durationSeconds:3600,phase:'BEFORE'}
+  const context={window:{},document:{addEventListener(){}},store:{},setInterval(){},AbortSignal,
+   timezone:'local',esc:x=>x,$:id=>elements[id]??={},
+   fetch:async url=>{calls.push(url);return {ok,json:async()=>[row]}},
+   api:async path=>{calls.push(path);return [row]}}
+  vm.runInNewContext(read('contests'),context)
+  assert.equal(calls[0],'api/schedule')
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(calls.length,ok?1:2)
+  assert.match(elements.nextContest.innerHTML,/Upcoming/)
+ }
+})

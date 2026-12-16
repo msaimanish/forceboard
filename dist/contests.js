@@ -84,7 +84,16 @@ function contestCalendar(c,now){
   if(loading)return
   loading=true;$('reloadContests').disabled=true;paint()
   try{
-   const rows=await api('contest.list?gym=false')
+   let rows
+   try{
+    const response=await fetch('api/schedule',{signal:AbortSignal.timeout(4000)})
+    if(!response.ok)throw Error()
+    rows=await response.json()
+    if(!Array.isArray(rows))throw Error()
+   }catch{
+    // Static hosts and temporary edge failures use the original API.
+    rows=await api('contest.list?gym=false')
+   }
    entries=availableContests(rows,Date.now())
    failed=false;fetched=Date.now()
    try{store.contestCache=JSON.stringify({entries,time:fetched})}catch{}
@@ -103,6 +112,6 @@ function contestCalendar(c,now){
  }
  document.addEventListener('visibilitychange',check)
  setInterval(check,60000)
- setTimeout(check,3000)
  if(fetched)paint()
+ check()
 })()
