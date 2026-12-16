@@ -78,6 +78,7 @@ dialog{max-height:92dvh}
 summary{font-size:15px}
 summary b{font-weight:500;font-size:14px}
 footer{padding:4px 0 30px}
+footer span a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 em{--tone:var(--easy);font:500 13px 'DM Mono',monospace;padding:4px 8px;border-radius:5px;color:color-mix(in srgb,var(--tone) 60%,var(--fg));background:color-mix(in srgb,var(--tone) 11%,var(--panel))}
 .Medium{--tone:var(--medium)}
 .Hard{--tone:var(--hard)}
