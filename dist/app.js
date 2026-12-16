@@ -57,43 +57,51 @@ function showTip(button,text){
 $('scroll').onscroll=hideTip
 document.addEventListener('scroll',hideTip)
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideTip()})
+if(window.matchMedia?.('(max-width: 940px)').matches)$('period').value='90'
 function chart(){
  hideTip()
  const previousScroll=$('grid').childElementCount && $('grid').dataset.period===$('period').value ? $('scroll').scrollLeft : null
  $('grid').dataset.period=$('period').value
  let n=+$('period').value,end=stamp(today),start=end-(n-1)*day
- let offset=new Date(start).getUTCDay(),cols=Math.ceil((n+offset)/7),g=$('grid')
+ let offset=(new Date(start).getUTCDay()+6)%7,cols=Math.ceil((n+offset)/7),g=$('grid')
  g.replaceChildren()
- g.style.gridTemplateColumns='32px repeat('+cols+',1fr)'
- g.style.setProperty('--min',cols*14+36+'px')
- let total=0,active=0,last=-4
+ $('activity').dataset.range=n
+ g.style.gridTemplateColumns='36px repeat('+cols+',minmax(0,1fr))'
+ g.style.setProperty('--min',cols*(n===365?14:16)+36+'px')
+ let total=0,active=0,best=0,last=-4
  function cell(row,col,text,kind='span'){
  let el=document.createElement(kind)
  el.style.gridArea=row+' / '+col
  el.textContent=text;g.append(el);return el
  }
- ;['Mon','Wed','Fri'].forEach((s,i)=>cell(3+i*2,1,s))
+ ;['','Mon','','Wed','','Fri','','Sun'].forEach((s,i)=>cell(1+i,1,s).className='axis')
  for(let i=0;i<n;i++){
  let d=key(start+i*day),col=2+Math.floor((i+offset)/7),count=days[d]?.length||0
- if(((!i&&+d.slice(-2)<15)||d.endsWith('-01'))&&col-last>=3&&col<=cols){
- cell(1,col,label(d,{month:'short'}));last=col
+ const tick=n===30?(!i||((i+offset)%7===0&&col-last>=3)):d.endsWith('-01')||(!i&&n===90&&Number(d.slice(-2))<=12)
+ if(tick&&col-last>=3&&col<=cols){
+  const options=n!==30?{month:'short'}:{month:'short',day:'numeric'}
+  cell(1,col,label(d,options)).className='tick'
+  last=col
  }
  let b=cell(2+(i+offset)%7,col,'','button')
- b.className='g'+(count>=6?4:count>=3?3:count)+(selected===d?' chosen':'')
- const text=label(d)+' · '+(data?count+' solved':'Waiting for sync')
+ b.className='g'+(count>=6?4:count>=3?3:count)+((selected||today)===d?' chosen':'')
+ const split=breakdown(days[d]||[])
+ const complete=data&&goals.every((goal,i)=>split[i]>=goal)
+ if(complete)b.className+=' complete'
+ const text=label(d)+' · '+(data?count+' solved':'Waiting for sync')+(complete?' · Goal reached':'')
  b.setAttribute('aria-label',text)
  b.onmouseenter=b.onfocus=()=>showTip(b,text)
  b.onmouseleave=b.onblur=hideTip
  b.onclick=()=>choose(d,true)
- total+=count;if(count)active++
+ best=Math.max(best,count);total+=count;if(count)active++
  }
- $('summary').textContent=data?total+' solved · '+active+' active days':'Waiting for Codeforces'
+ $('summary').innerHTML=data?[[total,'Solved'],[active,'Active days'],[best,'Best day']].map(([value,name])=>'<span><b>'+value+'</b>'+name+'</span>').join(''):'Waiting for Codeforces'
  $('scroll').scrollLeft=previousScroll??$('scroll').scrollWidth
 }
 function choose(d,scroll){
  selected=logStart=d===today?'':d;limit=7;list()
  chart();log()
- if(scroll)$('tasks').scrollIntoView({behavior:'smooth',block:'nearest'})
+ if(scroll)$('practice').scrollIntoView({behavior:'smooth',block:'nearest'})
 }
 $('period').onchange=chart
 $('plan').onchange=$('date').onchange=e=>{if(e.target.validity.valid)choose(e.target.value)}
@@ -106,7 +114,7 @@ function log(){
  $('daily').innerHTML=Array.from({length:limit},(_,i)=>{
  let d=key(end-i*day),items=days[d]||[]
  return '<details name="day" data-day="'+d+'" '+(d===(selected||today)?'open':'')+'><summary>'+label(d)+'<b>'+items.length+' solved</b></summary>'+
- (items.map(p=>'<div class="item"><time>'+new Date(wall(p.t*1000)).toISOString().slice(11,16)+'</time>'+link(p)+'<small>'+ (p.rating||'Unrated')+'</small>'+'</div>').join('')||'<p>No new solves.</p>')+'</details>'
+ (items.map(p=>'<div class="item"><time>'+new Date(wall(p.t*1000)).toISOString().slice(11,16)+'</time>'+link(p)+ratingBadge(p)+'</div>').join('')||'<p>No new solves.</p>')+'</details>'
  }).join('')
 }
 $('daily').addEventListener('toggle',e=>{
@@ -117,21 +125,61 @@ $('daily').addEventListener('toggle',e=>{
 },true)
 $('more').onclick=()=>{limit+=7;log()}
 function difficulty(rating){
- if(rating>800 && rating<1100)return 0
- if(rating>1100 && rating<1500)return 1
+ if(rating>=800 && rating<1100)return 0
+ if(rating>=1100 && rating<1500)return 1
  if(rating>=1500)return 2
  return -1
 }
+const levels=['Easy','Medium','Hard','Other']
+function breakdown(items){
+ const counts=[0,0,0,0]
+ for(const p of items){
+  const index=difficulty(p.rating)
+  counts[index<0?3:index]++
+ }
+ return counts
+}
+function ratingBadge(p){
+ const level=levels[difficulty(p.rating)]||'Other'
+ return '<em class="'+level+'" title="'+level+'">'+(p.rating||'Unrated')+'</em>'
+}
+function week(d){
+ const end=stamp(d)+(6-(new Date(stamp(d)).getUTCDay()+6)%7)*day
+ const dates=Array.from({length:7},(_,i)=>key(end-(6-i)*day))
+ const totals=dates.map(date=>days[date]?.length||0)
+ const peak=Math.max(1,...totals)
+ const total=totals.reduce((sum,n)=>sum+n,0)
+ const short=date=>label(date,{month:'short',day:'numeric'})
+ $('weekRange').textContent=short(dates[0])+' – '+short(dates[6])
+ $('weeklyTotal').textContent=total+' solved'
+ $('backToday').hidden=d===today
+ $('week').replaceChildren()
+ dates.forEach((date,i)=>{
+  const counts=breakdown(days[date]||[])
+  const button=document.createElement('button')
+  const future=date>today
+  button.disabled=future
+  button.setAttribute('aria-pressed',date===d)
+  const detail=counts.map((n,j)=>n+' '+levels[j]).filter((_,j)=>counts[j]).join(' · ')
+  const text=label(date)+' · '+totals[i]+' solved'+(detail?' · '+detail:'')
+  button.setAttribute('aria-label',future?label(date):text)
+  button.innerHTML='<b>'+(future?'–':totals[i])+'</b><span class="stack">'+
+   counts.map((n,j)=>'<span class="tone'+j+'" style="height:'+100*n/peak+'%"></span>').join('')+
+   '</span>'+label(date,{weekday:'short'})
+  button.onclick=()=>choose(date)
+  button.onmouseenter=button.onfocus=()=>showTip(button,text)
+  button.onmouseleave=button.onblur=hideTip
+  $('week').append(button)
+ })
+}
+$('backToday').onclick=()=>choose(today)
 function list(){
  const d=selected||today
  $('plan').value=$('date').value=d
- const counts=[0,0,0],items=days[d]||[]
- let excluded=0
- for(const p of items){
-  const i=difficulty(p.rating)
-  if(i<0)excluded++
-  else counts[i]++
- }
+ const items=days[d]||[]
+ const breakdownForDay=breakdown(items)
+ const counts=breakdownForDay.slice(0,3),excluded=breakdownForDay[3]
+ week(d)
  const total=counts.reduce((sum,n,i)=>sum+Math.min(n,goals[i]),0)
  const target=goals.reduce((a,b)=>a+b)
  $('source').textContent=d===today?'Daily goal · Today':label(d)
@@ -140,12 +188,18 @@ function list(){
  $('count').classList.toggle('met',reached)
  $('bar').max=target;$('bar').value=total
  $('tasks').replaceChildren()
- const ranges=['800 < R < 1100','1100 < R < 1500','R ≥ 1500']
+ const ranges=['800 ≤ R < 1100','1100 ≤ R < 1500','R ≥ 1500']
  ;['Easy','Medium','Hard'].forEach((level,i)=>{
   const goal=goals[i],n=counts[i]
   const row=document.createElement('div')
   row.className='item'
   row.innerHTML='<em class="'+level+'">'+level+'</em><small>'+ranges[i]+'</small><b class="'+(goal&&n>=goal?'met':'')+'">'+n+(goal?' / '+goal:'')+'</b>'
+  if(goal){
+   const progress=document.createElement('span')
+   progress.className='track'
+   progress.innerHTML='<span class="tone'+i+'" style="width:'+Math.min(100,100*n/goal)+'%"></span>'
+   row.append(progress)
+  }
   $('tasks').append(row)
  })
  $('excluded').textContent=excluded?excluded+' of '+items.length+' solves outside the rating ranges or unrated.':''

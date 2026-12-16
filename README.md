@@ -15,15 +15,16 @@ Forceboard checks the handle with Codeforces before switching. If the request fa
 
 - **Solve activity** counts each problem once, on the date of its first accepted submission. Hover or focus a square for its total. Select it to see that day's problems, times, links and available ratings. The current streak can end yesterday while today is still in progress.
 - **Practice list** follows the selected heatmap cell, date picker or expanded daily log entry. Each sync recalculates progress from accepted solves. Totals keep increasing past 10. **Goal reached** appears when every category meets or exceeds its target. The bar shows progress toward that mix, so extra Easy solves cannot replace missing Hard solves.
+- **Weekly activity** shows the selected Monday–Sunday week. Hover a bar for the difficulty breakdown or select a day to update both panels. A gold dot on the heatmap marks days that meet all current goals.
 - **Settings** remembers goals and time zone per handle. Changing the time zone regroups both views.
 
 | Goal | Daily target | Problem rating |
 | --- | ---: | --- |
-| Easy | 3 | 800 < R < 1100 |
-| Medium | 5 | 1100 < R < 1500 |
+| Easy | 3 | 800 ≤ R < 1100 |
+| Medium | 5 | 1100 ≤ R < 1500 |
 | Hard | 2 | R ≥ 1500 |
 
-Unrated problems, ratings of 800 or lower and exactly 1100 count toward daily totals only. A newly assigned rating can change practice progress on the next sync.
+Unrated problems and ratings below 800 count toward daily totals only. A newly assigned rating can change practice progress on the next sync.
 
 The selected handle, preferences and last successful profile snapshot live in browser storage. Clearing site data resets preferences. Solve history and practice counts are rebuilt from Codeforces.
 

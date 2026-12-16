@@ -5,9 +5,14 @@
 <header><strong><i></i>Forceboard</strong><span id="status" role="status"></span><button id="settings">Settings</button><button id="refresh" aria-label="Refresh Codeforces">↻</button><button id="theme" aria-label="Toggle dark mode">☾</button></header>
 <div id="tip" aria-hidden="true" hidden></div><main>
 <section id="hero"><div class="tag">CODEFORCES PROFILE</div><h1><a id="handle"></a></h1><div id="bio"></div><div id="stats"></div><img src="buddy.svg" alt=""></section>
-<section><div class="row"><h2>Solve activity</h2><select id="period" aria-label="Activity period"><option value="365">Last 12 months</option><option value="90">Last 90 days</option><option value="30">Last 30 days</option></select></div>
-<div id="scroll"><div id="grid"></div></div><div class="row"><small id="summary"></small><small id="legend">Less <b></b><b></b><b></b><b></b><b></b> More</small></div></section>
-<div class="columns"><section><div class="row"><h2>Practice list</h2><input type="date" id="plan" aria-label="Checklist date"></div><div class="row meta"><span id="source"></span><span id="count"></span></div><progress id="bar"></progress><div id="tasks"></div><small id="excluded"></small></section>
+<section id="activity"><div class="row"><h2>Solve activity</h2><select id="period" aria-label="Activity period"><option value="365">Last 12 months</option><option value="90">Last 90 days</option><option value="30">Last 30 days</option></select></div>
+<div class="activityBody"><div id="scroll"><div id="grid"></div></div>
+<div class="chartInfo"><div id="summary"></div>
+<div id="legend" aria-label="Daily solves"><span>0</span><span>1</span><span>2</span><span>3–5</span><span>6+</span></div></div></div></section>
+<div class="columns"><section id="practice"><div class="row"><h2>Practice list</h2><input type="date" id="plan" aria-label="Checklist date"></div><div class="row meta"><span id="source"></span><span id="count"></span></div><progress aria-label="Daily goal progress" id="bar"></progress><div id="tasks"></div><small id="excluded"></small>
+<div class="weekly"><div class="row"><h3>Weekly activity</h3><button id="backToday" hidden>Today</button></div>
+<div class="row"><small id="weekRange"></small><small id="weeklyTotal"></small></div>
+<div id="week" role="group" aria-label="Daily solves by difficulty"></div></div></section>
 <section id="log"><div class="row"><h2>Daily log</h2><input type="date" id="date" aria-label="View day"></div><div id="daily"></div><button id="more">Show earlier days</button></section></div>
 <footer><span id="zone"></span> · First accepted solutions only <a href="https://github.com/msaimanish/forceboard">GitHub</a></footer></main>
 <dialog id="preferences" aria-labelledby="heading"><form id="options">
