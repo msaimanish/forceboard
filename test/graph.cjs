@@ -3,12 +3,18 @@ const assert=require('node:assert/strict')
 const vm=require('node:vm')
 const fs=require('node:fs')
 const path=require('node:path')
-test('graph traversal starts at the selected vertex and visits each vertex once',()=>{
+function setup(){
  const elements={}
- const getElementById=id=>elements[id]??={getContext:()=>({})}
+ const getElementById=id=>elements[id]??={getContext:()=>({}),setAttribute(){}}
  class Observer{observe(){}}
- const context={document:{getElementById},ResizeObserver:Observer,MutationObserver:Observer,clearInterval}
+ const context={document:{getElementById,addEventListener(){}},ResizeObserver:Observer,MutationObserver:Observer,IntersectionObserver:Observer,clearInterval,performance,
+  requestAnimationFrame:()=>1,view:{structure:'graph',graphic:true,spin:true},matchMedia:()=>({addEventListener(){}})}
+ context.window=context
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../dist/graph.js'),'utf8'),context)
+ return {elements,configure:context.configureStructure}
+}
+test('graph traversal visits every vertex once from any start',()=>{
+ const {elements}=setup()
  for(const algorithm of ['BFS','DFS']){
   elements.algorithm.value=algorithm
   for(let start=1;start<=9;start++){
@@ -18,6 +24,33 @@ test('graph traversal starts at the selected vertex and visits each vertex once'
    assert.equal(route[0],start)
    assert.equal(new Set(route).size,9)
    if(start===1)assert.deepEqual(route.slice(0,3),algorithm==='BFS'?[1,2,3]:[1,2,4])
+  }
+ }
+})
+test('binary tree sequences and heap swaps',()=>{
+ const {elements,configure}=setup()
+ configure({structure:'tree'})
+ for(const [alg,want] of Object.entries({
+  Inorder:'1234567',Preorder:'4213657',Postorder:'1325764','Level order':'4261357'
+ })){
+  elements.algorithm.value=alg
+  elements.algorithm.onchange()
+  for(let i=0;i<7;i++)elements.step.onclick()
+  assert.equal(elements.route.textContent.split(' → ').join(''),want)
+ }
+ configure({structure:'heap'})
+ for(const alg of ['Min heap','Max heap']){
+  elements.algorithm.value=alg
+  elements.algorithm.onchange()
+  let steps=0
+  do {
+   elements.step.onclick()
+   assert.ok(++steps<=8)
+  }while(elements.run.textContent!=='Replay')
+  const heap=JSON.parse(elements.route.textContent.split(' · ')[1])
+  for(let i=1;i<heap.length;i++){
+   const parent=heap[Math.floor((i-1)/2)]
+   assert.ok(alg==='Min heap'?parent<=heap[i]:parent>=heap[i])
   }
  }
 })

@@ -227,3 +227,6 @@ dialog legend{margin-bottom:10px;font-weight:700}
  .controls{gap:3px}
  .controls button{padding-inline:5px}
 }
+#options{gap:12px}
+#algorithm{min-width:0;max-width:130px}
+@media(max-width:420px){#algorithm{padding-left:6px;max-width:108px;font-size:12px}.controls button{font-size:12px}#options .check{font-size:13px}}

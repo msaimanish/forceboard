@@ -14,9 +14,19 @@ Forceboard checks the handle with Codeforces before switching. If the request fa
 ## Explore the dashboard
 
 - **Profile** shows your public Codeforces photo and falls back to initials if unavailable.
-- **Graph traversal** lets you drag to rotate a 3D graph and select a starting node. Choose breadth-first search (BFS) or depth-first search (DFS), then run, pause or step through the visit order. With the graph focused, arrow keys rotate it and keys 1–9 choose the starting node.
-- **Problems** searches your first accepted solves by ID, name or tag. Combine a difficulty and topic filter, then export the matching rows as CSV.
-- **Settings** can hide the graph, set the default chart range, or choose manual refresh or a 1, 5 or 15 minute interval. These display preferences apply across profiles in this browser.
+- **Settings → 3D visualization** switches between a graph, binary tree and binary heap. Your selection and auto-rotation preference persist in the browser. Rotation pauses during playback, on mouse hover and briefly after interaction. System reduced-motion preferences disable automatic rotation.
+- **Problems → Solved** searches first accepted solves by ID, name or tag. **To retry** lists attempted problems without an accepted submission, with failed attempt counts and the most recent failure. A successful sync removes solved problems from this list. Filter by difficulty or topic, sort by date or rating and export the current results as CSV.
+- **Settings** also lets you hide the visualization, set the default chart range and choose manual refresh or a 1, 5 or 15 minute interval.
+
+## Try an algorithm
+
+Drag to rotate, or focus the visualization and use the arrow keys. Use **Run** for playback, **Step** to advance one operation, and **Reset** to return to the initial view.
+
+| Structure | Controls |
+| --- | --- |
+| Graph | Pick a starting vertex by clicking it or pressing 1–9. Compare breadth-first and depth-first traversal. |
+| Binary tree | Compare inorder, preorder, postorder and level order. The visit sequence appears above the tree. |
+| Binary heap | Choose min or max heap. Each step performs one bottom-up heap construction swap and updates the array above the heap. |
 
 ## Read your progress
 

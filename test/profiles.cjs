@@ -54,3 +54,13 @@ test('sync rebuilds practice goals from distinct daily solves per profile',async
  assert.equal(elements.count.textContent,'2 solved · 8 to go')
  assert.equal(run("key(wall(Date.parse('2026-12-16T19:00Z')))"),'2026-12-17')
 })
+test('retry list groups failures and excludes solved or pending problems',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../dist/app.js'),'utf8')
+ const retry=vm.runInNewContext(source.slice(source.indexOf('function retryRows'),source.indexOf('function problemRows'))+';retryRows')
+ const sub=(index,verdict,creationTimeSeconds)=>({problem:{contestId:123,index},verdict,creationTimeSeconds})
+ const rows=retry([sub('B','OK',3),sub('B','WRONG_ANSWER',1),sub('A','TIME_LIMIT_EXCEEDED',5),sub('A','WRONG_ANSWER',1),sub('C','TESTING',6)])
+ assert.equal(rows.length,1)
+ assert.equal(rows[0].id,'123A')
+ assert.equal(rows[0].count,2)
+ assert.equal(rows[0].verdict,'time limit exceeded')
+})
