@@ -4,32 +4,51 @@ const assert = require('node:assert/strict')
 const vm = require('node:vm')
 const fs = require('node:fs')
 const path = require('node:path')
-test('daily counts survive upgrades and stay separate across profiles',async()=>{
+test('sync rebuilds practice goals from distinct daily solves per profile',async()=>{
  const elements={}
+ let ratings=[800,900,1000,1000,1000,1100,1200,1400,1500,undefined]
+ const time=Date.parse('2026-12-16T08:00Z')/1000
+ const history=()=>ratings.map((rating,i)=>({problem:{rating,contestId:i+1,index:'A'},creationTimeSeconds:time,verdict:'OK'}))
  const element=()=>({
-  style:{setProperty(){}},classList:{toggle(){}},setAttribute(){},
+  dataset:{},addEventListener(){},style:{setProperty(){}},classList:{toggle(){}},setAttribute(){},
   append(){},replaceChildren(){},querySelectorAll(){return []},close(){}
  })
  const context=vm.createContext({
   window:null,localStorage:{},setInterval(){},setTimeout:fn=>fn(),AbortSignal,
-  document:{documentElement:element(),createElement:element,getElementById:id=>elements[id]??=element()},
+  document:{addEventListener(){},documentElement:element(),createElement:element,getElementById:id=>elements[id]??=element()},
   fetch:async url=>({json:async()=>({
    status:url.endsWith('invalid')?'FAILED':'OK',
-   result:url.includes('user.info')?[{handle:url.split('=').pop()}]:[]
+   result:url.includes('user.info')?[{handle:url.split('=').pop()}]:url.endsWith('second')?[]:[...history(),...history()]
   })})
  })
  context.window=context
  const run=code=>vm.runInContext(code,context)
  for(const file of ['config','app'])run(fs.readFileSync(path.join(__dirname,'../dist',file+'.js'),'utf8'))
- run("store['practice-'+today]='[1,0,0]'")
  await run('sync()')
- assert.equal(elements.count.textContent,'1 / 10 done')
+ run("choose('2026-12-16')")
+ assert.equal(elements.count.textContent,'10 solved · 4 to go')
+ assert.equal(elements.plan.value,elements.date.value)
+ assert.match(elements.excluded.textContent,/3 of 10/)
+ assert.match(elements.daily.innerHTML,/10 solved/)
+ assert.equal(run('JSON.stringify([800,801,1099,1100,1101,1499,1500,1800,undefined].map(difficulty))'),'[-1,0,0,-1,1,1,2,2,-1]')
+ ratings=[900,900,1000,1200,1200,1300,1400,1400,1500,1700]
+ await run('sync()')
+ assert.equal(elements.count.textContent,'10 solved · Goal reached')
+ ratings.push(900,1800)
+ await run('sync()')
+ assert.equal(elements.count.textContent,'12 solved · Goal reached')
+ ratings=[900,800]
+ await run('sync()')
+ assert.equal(elements.count.textContent,'2 solved · 9 to go')
+ run("choose('2026-12-15')")
+ assert.equal(elements.count.textContent,'0 solved · 10 to go')
  await run("sync({name:'second',goals:[2,2,1],timezone:'local'})")
- assert.equal(elements.count.textContent,'0 / 5 done')
+ assert.equal(elements.count.textContent,'0 solved · 5 to go')
  assert.equal(context.localStorage.activeHandle,'second')
  await run("sync({name:'invalid',goals:[1,1,1],timezone:'local'})")
  assert.equal(elements.handle.textContent,'second')
  await run("sync({name:defaults.handle,goals:defaults.goals,timezone:defaults.timezone})")
- assert.equal(elements.count.textContent,'1 / 10 done')
+ run("choose('2026-12-16')")
+ assert.equal(elements.count.textContent,'2 solved · 9 to go')
  assert.equal(run("key(wall(Date.parse('2026-12-16T19:00Z')))"),'2026-12-17')
 })

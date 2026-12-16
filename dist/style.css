@@ -47,9 +47,7 @@ form{display:grid;gap:20px}dialog::backdrop{background:#16112588}
 @media(max-width:600px){section,#hero{padding:18px;border-radius:18px}header{height:76px}#status{font-size:11px;max-width:80px}strong{font-size:19px;gap:6px}i{width:26px;background-size:7px 65%,7px 100%,7px 46%}h2{font-size:21px}#stats div{padding:0 9px;font-size:12px}#stats b{font-size:18px}#bio{font-size:14px}small,.meta,footer{font-size:12px}#legend b{width:10px}#date{max-width:145px}.item{font-size:14px;gap:5px}img{top:8%;height:54%}.tag{font-size:11px}header button{width:34px;height:34px}header{gap:6px}}
 #tasks .item{padding:18px 0}
 #tasks em{margin-right:auto;font-size:15px}
-#tasks button{font-size:20px;border:1px solid var(--line);width:36px;height:36px;color:inherit}
 #tasks b{min-width:52px;text-align:center}
-#tasks button:disabled{opacity:.4;cursor:default}
 #tasks .item:last-child{border:0}
 #plan{max-width:145px}
 #settings{width:auto;border-radius:12px;font:600 14px 'DM Sans',sans-serif;padding:0 12px}
@@ -63,3 +61,11 @@ dialog legend{margin-bottom:10px;font-weight:700}
 #error{color:var(--accent);font-size:14px}
 #error:empty{display:none}
 @media(max-width:620px){header{flex-wrap:wrap;height:auto;margin:16px 0 10px}#status{order:5;width:100%;max-width:none;text-align:right}#settings{padding:0 8px}#hero h1{font-size:clamp(24px,7vw,36px)}}
+#tip{position:fixed;z-index:5;pointer-events:none;background:var(--fg);color:var(--bg);border-radius:9px;padding:8px 12px;font-size:14px;box-shadow:0 4px 14px #0002}
+#excluded{display:block;line-height:1.6}
+#excluded:empty{display:none}
+#count.met,#tasks .met{color:var(--green)}
+#daily details[open] summary{color:var(--accent)}
+
+#count{text-align:right}
+#count.met{font-weight:700}

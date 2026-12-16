@@ -12,7 +12,7 @@ const label=(d,opts={month:'short',day:'numeric',year:'numeric'})=>new Date(stam
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 let data=JSON.parse(store.snapshot||'null')
 if(data?.user.handle.toLowerCase()!==handle.toLowerCase())data=null
-let planDate=currentDay()
+let logStart=""
 let today=currentDay(),selected='',days={},solved=new Set(),limit=7
 function theme(dark){
  document.documentElement.classList.toggle('dark',dark)
@@ -22,9 +22,9 @@ function theme(dark){
 theme(store.mode==='dark')
 $('theme').onclick=()=>theme(store.mode!=='dark')
 function render(){
- if(planDate===today)planDate=currentDay()
+
  today=currentDay()
- $('date').max=today;$('date').value=selected||today
+ $('date').max=$('plan').max=today
  $('handle').textContent=handle
  $('handle').href='https://codeforces.com/profile/'+encodeURIComponent(handle)
  $('zone').textContent=timezone==='local'?Intl.DateTimeFormat().resolvedOptions().timeZone:'India time'
@@ -44,7 +44,23 @@ function render(){
  }
  chart();log();list()
 }
+const tip=$('tip')
+function hideTip(){tip.hidden=true}
+function showTip(button,text){
+ const rect=button.getBoundingClientRect()
+ tip.textContent=text
+ tip.hidden=false
+ const x=rect.left+(rect.width-tip.offsetWidth)/2
+ tip.style.left=Math.max(6,Math.min(x,innerWidth-tip.offsetWidth-6))+'px'
+ tip.style.top=(rect.top>tip.offsetHeight+10?rect.top-tip.offsetHeight-7:rect.bottom+7)+'px'
+}
+$('scroll').onscroll=hideTip
+document.addEventListener('scroll',hideTip)
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideTip()})
 function chart(){
+ hideTip()
+ const previousScroll=$('grid').childElementCount && $('grid').dataset.period===$('period').value ? $('scroll').scrollLeft : null
+ $('grid').dataset.period=$('period').value
  let n=+$('period').value,end=stamp(today),start=end-(n-1)*day
  let offset=new Date(start).getUTCDay(),cols=Math.ceil((n+offset)/7),g=$('grid')
  g.replaceChildren()
@@ -64,57 +80,83 @@ function chart(){
  }
  let b=cell(2+(i+offset)%7,col,'','button')
  b.className='g'+(count>=6?4:count>=3?3:count)+(selected===d?' chosen':'')
- b.title=label(d)+' · '+count+' solved';b.setAttribute('aria-label',b.title)
+ const text=label(d)+' · '+(data?count+' solved':'Waiting for sync')
+ b.setAttribute('aria-label',text)
+ b.onmouseenter=b.onfocus=()=>showTip(b,text)
+ b.onmouseleave=b.onblur=hideTip
  b.onclick=()=>choose(d,true)
  total+=count;if(count)active++
  }
  $('summary').textContent=data?total+' solved · '+active+' active days':'Waiting for Codeforces'
- $('scroll').scrollLeft=$('scroll').scrollWidth
+ $('scroll').scrollLeft=previousScroll??$('scroll').scrollWidth
 }
 function choose(d,scroll){
- planDate=d||today;list();selected=d;$('date').value=d;limit=7
+ selected=logStart=d===today?'':d;limit=7;list()
  chart();log()
- if(scroll)$('log').scrollIntoView({behavior:'smooth',block:'nearest'})
+ if(scroll)$('tasks').scrollIntoView({behavior:'smooth',block:'nearest'})
 }
 $('period').onchange=chart
-$('date').onchange=e=>{if(e.target.validity.valid)choose(e.target.value)}
+$('plan').onchange=$('date').onchange=e=>{if(e.target.validity.valid)choose(e.target.value)}
 function link(p){
  let path=p.id.replace(/^(\d+)/,'$1/')
  return '<a target="_blank" rel="noopener" href="https://codeforces.com/problemset/problem/'+encodeURI(path)+'">'+esc(p.id)+(p.name?' · '+esc(p.name):'')+'</a>'
 }
 function log(){
- let end=stamp(selected||today)
+ let end=stamp(logStart||today)
  $('daily').innerHTML=Array.from({length:limit},(_,i)=>{
  let d=key(end-i*day),items=days[d]||[]
- return '<details '+(i===0?'open':'')+'><summary>'+label(d)+'<b>'+items.length+' solved</b></summary>'+
- (items.map(p=>'<div class="item"><time>'+new Date(wall(p.t*1000)).toISOString().slice(11,16)+'</time>'+link(p)+(p.rating?'<small>'+p.rating+'</small>':'')+'</div>').join('')||'<p>No new solves.</p>')+'</details>'
+ return '<details name="day" data-day="'+d+'" '+(d===(selected||today)?'open':'')+'><summary>'+label(d)+'<b>'+items.length+' solved</b></summary>'+
+ (items.map(p=>'<div class="item"><time>'+new Date(wall(p.t*1000)).toISOString().slice(11,16)+'</time>'+link(p)+'<small>'+ (p.rating||'Unrated')+'</small>'+'</div>').join('')||'<p>No new solves.</p>')+'</details>'
  }).join('')
 }
+$('daily').addEventListener('toggle',e=>{
+ const row=e.target
+ if(!row.open||!row.isConnected||row.dataset.day===(selected||today))return
+ selected=row.dataset.day===today?'':row.dataset.day
+ chart();list()
+},true)
 $('more').onclick=()=>{limit+=7;log()}
+function difficulty(rating){
+ if(rating>800 && rating<1100)return 0
+ if(rating>1100 && rating<1500)return 1
+ if(rating>=1500)return 2
+ return -1
+}
 function list(){
- $('plan').value=planDate
- const slot='practice:'+handle.toLowerCase()+':'+planDate
- if(handle.toLowerCase()==='msaimanish'&&!store[slot]&&store['practice-'+planDate])store[slot]=store['practice-'+planDate]
- const counts=JSON.parse(store[slot]||'[0,0,0]')
- const total=counts.reduce((a,b)=>a+b),target=goals.reduce((a,b)=>a+b)
- $('source').textContent=planDate===today?'Daily goal · Today':label(planDate)
- $('count').textContent=total+' / '+target+' done'
+ const d=selected||today
+ $('plan').value=$('date').value=d
+ const counts=[0,0,0],items=days[d]||[]
+ let excluded=0
+ for(const p of items){
+  const i=difficulty(p.rating)
+  if(i<0)excluded++
+  else counts[i]++
+ }
+ const total=counts.reduce((sum,n,i)=>sum+Math.min(n,goals[i]),0)
+ const target=goals.reduce((a,b)=>a+b)
+ $('source').textContent=d===today?'Daily goal · Today':label(d)
+ const reached=counts.every((n,i)=>n>=goals[i])
+ $('count').textContent=items.length+' solved · '+(reached?'Goal reached':(target-total)+' to go')
+ $('count').classList.toggle('met',reached)
  $('bar').max=target;$('bar').value=total
  $('tasks').replaceChildren()
+ const ranges=['800 < R < 1100','1100 < R < 1500','R ≥ 1500']
  ;['Easy','Medium','Hard'].forEach((level,i)=>{
- const goal=goals[i],n=counts[i]
- let row=document.createElement('div')
- row.className='item'
- row.innerHTML='<em class="'+level+'">'+level+'</em><button aria-label="Decrease '+level+'">−</button><b>'+n+' / '+goal+'</b><button aria-label="Increase '+level+'">+</button>'
- row.querySelectorAll('button').forEach((b,j)=>{
- b.disabled=j?n>=goal:n<=0
- b.onclick=()=>{counts[i]+=j?1:-1;store[slot]=JSON.stringify(counts);list()}
+  const goal=goals[i],n=counts[i]
+  const row=document.createElement('div')
+  row.className='item'
+  row.innerHTML='<em class="'+level+'">'+level+'</em><small>'+ranges[i]+'</small><b class="'+(goal&&n>=goal?'met':'')+'">'+n+(goal?' / '+goal:'')+'</b>'
+  $('tasks').append(row)
  })
- $('tasks').append(row)
- })
+ $('excluded').textContent=excluded?excluded+' of '+items.length+' solves outside the rating ranges or unrated.':''
 }
-$('plan').onchange=e=>{planDate=e.target.value||today;list()}
 setInterval(()=>{if(currentDay()!==today)render()},30000)
+function autoSync(){
+ if(document.visibilityState==='visible'&&!dialog.open&&!$('refresh').disabled&&
+    (!data||Date.now()-data.time>=60000))sync()
+}
+setInterval(autoSync,30000)
+document.addEventListener('visibilitychange',autoSync)
 async function api(path){
  let response=await fetch('https://codeforces.com/api/'+path,{signal:AbortSignal.timeout(18000)})
  let body=await response.json()
@@ -170,7 +212,7 @@ async function sync(changes){
   goals=changes.goals;timezone=changes.timezone
   store[prefs(handle)]=JSON.stringify({goals,timezone})
   store.activeHandle=handle
-  selected='';planDate=currentDay();limit=7
+  selected=logStart='';limit=7
   dialog.close()
  }
  data={user,subs,time:Date.now()};render()

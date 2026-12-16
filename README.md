@@ -9,15 +9,23 @@
 3. Choose your Easy, Medium and Hard targets. Set a category to zero to skip it. Keep at least one target above zero.
 4. Choose **Device time** for your local calendar or **India time** for IST, then select **Save changes**.
 
-Forceboard checks the handle with Codeforces before switching. If the request fails, check the spelling and retry after a few seconds. Use the refresh button to fetch new submissions.
+Forceboard checks the handle with Codeforces before switching. If the request fails, check the spelling and retry after a few seconds. The visible dashboard checks for updates about once a minute. Use the refresh button for an immediate sync.
 
 ## Read your progress
 
-- **Solve activity** counts each problem once, on the date of its first accepted submission. Select a green square to see that day's problems, times, links and available ratings. The current streak can end yesterday while today is still in progress.
-- **Practice list** uses manual + and − counters for each date. The default split is 3 Easy, 5 Medium and 2 Hard. Codeforces submissions and Todoist tasks do not change these counters.
-- **Settings** remembers goals and time zone per handle. Changing the time zone regroups submissions. Manual counts stay on their original dates.
+- **Solve activity** counts each problem once, on the date of its first accepted submission. Hover or focus a square for its total. Select it to see that day's problems, times, links and available ratings. The current streak can end yesterday while today is still in progress.
+- **Practice list** follows the selected heatmap cell, date picker or expanded daily log entry. Each sync recalculates progress from accepted solves. Totals keep increasing past 10. **Goal reached** appears when every category meets or exceeds its target. The bar shows progress toward that mix, so extra Easy solves cannot replace missing Hard solves.
+- **Settings** remembers goals and time zone per handle. Changing the time zone regroups both views.
 
-The selected handle, preferences, counters and last successful profile snapshot live in browser storage. Other visitors cannot change your settings. Use the same browser and site address to keep your history. Clearing site data removes local progress. Codeforces data can be fetched again.
+| Goal | Daily target | Problem rating |
+| --- | ---: | --- |
+| Easy | 3 | 800 < R < 1100 |
+| Medium | 5 | 1100 < R < 1500 |
+| Hard | 2 | R ≥ 1500 |
+
+Unrated problems, ratings of 800 or lower and exactly 1100 count toward daily totals only. A newly assigned rating can change practice progress on the next sync.
+
+The selected handle, preferences and last successful profile snapshot live in browser storage. Clearing site data resets preferences. Solve history and practice counts are rebuilt from Codeforces.
 
 ## Run locally
 
