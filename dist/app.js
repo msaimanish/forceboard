@@ -151,7 +151,7 @@ $('period').onchange=chart
 $('plan').onchange=$('date').onchange=e=>{if(e.target.validity.valid)choose(e.target.value)}
 function link(p){
  let path=p.id.replace(/^(\d+)/,'$1/')
- return '<a target="_blank" rel="noopener" href="https://codeforces.com/problemset/problem/'+encodeURI(path)+'">'+esc(p.id)+(p.name?' · '+esc(p.name):'')+'</a>'
+ return '<a target="_blank" rel="noopener" href="https://codeforces.com/problemset/problem/'+encodeURI(path)+'?locale=en">'+esc(p.id)+(p.name?' · '+esc(p.name):'')+'</a>'
 }
 function log(){
  let end=stamp(logStart||today)
@@ -568,7 +568,7 @@ function suggest(){
 // The picker and daily challenge share one public problem catalog.
 let pendingCatalog
 async function catalogSource(){
- const url='https://codeforces.com/api/problemset.problems'
+ const url='https://codeforces.com/api/problemset.problems?lang=en'
  let cache
  try{
   cache=await window.caches.open('forceboard-problems-v1')
@@ -578,7 +578,7 @@ async function catalogSource(){
    if(Array.isArray(problems))return {problems}
   }
  }catch{} // Storage can be disabled or full.
- const result=await api('problemset.problems')
+ const result=await api('problemset.problems?lang=en')
  if(cache&&Array.isArray(result.problems)){
   cache.put(url,new Response(JSON.stringify(result.problems),{headers:{'saved-at':String(Date.now())}})).catch(()=>{})
  }
@@ -589,13 +589,17 @@ async function getCatalog(){
  if(!pendingCatalog){
   pendingCatalog=catalogSource().then(result=>{
    if(!Array.isArray(result.problems))throw Error('Missing catalog')
-   catalog=result.problems
+   catalog=result.problems.filter(hasEnglishStatement)
    const tags=[...new Set(catalog.flatMap(p=>p.tags||[]))].filter(t=>!t.startsWith('*')).sort()
    $('pickTag').innerHTML='<option value="">All topics</option>'+tags.map(tag=>'<option>'+esc(tag)+'</option>').join('')
    return catalog
   }).finally(()=>pendingCatalog=null)
  }
  return pendingCatalog
+}
+function hasEnglishStatement(p){
+ const id=p.id||String(p.contestId)+p.index
+ return typeof englishIds!=='undefined'&&englishIds.has(id)&&!/[\p{Script=Cyrillic}]/u.test(p.name)
 }
 function dailyChoice(problems,user,date,accepted,recent,previous=[],band=null){
  const names=new Set(accepted.map(p=>p.name?.trim().toLowerCase()).filter(Boolean))
@@ -684,7 +688,7 @@ async function dailyProblem(){
  showStreak(history)
  if(verifiedDay!==handle+':'+today){
   const saved=history.find(p=>p.date===today)
-  if(saved)showDaily(saved,saved.solvedOn===today,true)
+  if(saved&&(saved.solvedOn===today||hasEnglishStatement(saved)))showDaily(saved,saved.solvedOn===today,true)
   else dailyMessage('Checking your solves…')
   return
  }
@@ -696,14 +700,14 @@ async function dailyProblem(){
  const completed=pick?.solvedOn===today
  const band=dailyLevel==='auto'?null:[limits[+dailyLevel],limits[+dailyLevel+1]??Infinity]
  const mismatch=pick&&(band?difficulty(pick.rating)!==+dailyLevel:(pick.policy||'auto')!=='auto')
- if(!pick||(!completed&&(mismatch||accepted.some(p=>p.contestId+p.index===pick.id||p.name===pick.name)))){
+ if(!pick||(!completed&&(!hasEnglishStatement(pick)||mismatch||accepted.some(p=>p.contestId+p.index===pick.id||p.name===pick.name)))){
   dailyMessage('Finding an unsolved problem…')
   try{
    if(run!==challengeRequest)return
    const problems=await getCatalog()
    if(run!==challengeRequest)return
    pick=dailyChoice(problems,handle,today,accepted,solvedRows().slice(0,20),history.slice(0,30).map(p=>p.id),band)
-   if(!pick)return dailyMessage('No unsolved matches. Change difficulty in Settings.')
+   if(!pick)return dailyMessage('No English matches. Try another difficulty.')
    const now=Date.now()
    pick.offset=wall(now)-now
    pick.policy=dailyLevel
@@ -721,7 +725,7 @@ function showDaily(pick,completed,checking=false){
  $('dailyName').textContent=pick.id+' · '+pick.name
  const level=levels[difficulty(pick.rating)]||'Other'
  $('dailyAction').innerHTML='<em class="'+level+'">'+level+' · '+pick.rating+'</em>'+
-  (completed?'<b>✓ Solved today</b>':'<a target="_blank" rel="noopener" href="https://codeforces.com/problemset/problem/'+encodeURI(pick.id.replace(/^(\d+)/,'$1/'))+'">'+(checking?'Open · checking status…':'Solve on Codeforces')+'</a>')
+  (completed?'<b>✓ Solved today</b>':'<a target="_blank" rel="noopener" href="https://codeforces.com/problemset/problem/'+encodeURI(pick.id.replace(/^(\d+)/,'$1/'))+'?locale=en">'+(checking?'Open · checking status…':'Solve on Codeforces')+'</a>')
 }
 
 async function loadSuggestions(topic=''){

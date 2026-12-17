@@ -17,6 +17,12 @@ After a successful Codeforces sync, Forceboard picks one rated programming probl
 
 Open **History** to filter past challenges and see your current and best streaks. Only a first acceptance on the assigned day extends a streak. Late solves show their completion date. Forceboard stores assignments per handle in this browser and checks them against Codeforces on sync. Days without an assignment break the streak. Clearing site data removes this history.
 
+### English recommendations
+
+The daily challenge and Find problems use an English statement index. Problem links request English with `?locale=en`. An unfinished pick outside the index is replaced on sync. Completed challenges and past history stay intact.
+
+The index contains IDs only. It matches the [walk-alone Codeforces statement dataset](https://huggingface.co/datasets/walk-alone/codeforces-problems) to the [Codeforces catalog](https://codeforces.com/api/problemset.problems?lang=en) by unique title and problem index. It excludes Cyrillic text and requires several common English words in the statement. This conservative heuristic can miss newer problems, ambiguous titles and short statements. To regenerate the index, download the dataset’s `problems.csv` and the catalog JSON, then run `python3 scripts/english.py problems.csv catalog.json`.
+
 ## Contests
 
 Open **Contests** for live and upcoming Codeforces rounds, start times in your selected time zone, countdowns and division filters. Select a round to open the Codeforces contest schedule and check registration or import the **Calendar** download into your calendar app for a 15-minute reminder. Download a fresh event if the schedule changes.

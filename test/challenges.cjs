@@ -52,7 +52,7 @@ test('contest schedule excludes ended contests, matches divisions and exports UT
 test('today’s saved pick appears while solves are pending, without assigning a new one',async()=>{
  const saved={date:'2026-12-16',id:'17B',rating:1200,name:'Test'}
  const elements={dailyName:{},dailyAction:{}}
- const context={today:saved.date,challengeRequest:0,challengeSlot:()=>'',readChallenges:()=>[saved],
+ const context={hasEnglishStatement:()=>true,today:saved.date,challengeRequest:0,challengeSlot:()=>'',readChallenges:()=>[saved],
   showStreak(){},handle:'demo',verifiedDay:'',levels:['Easy','Medium'],difficulty:()=>1,$:id=>elements[id]}
  await vm.runInNewContext(src.slice(src.indexOf('async function dailyProblem'),src.indexOf('async function loadSuggestions'))+';dailyProblem()',context)
  assert.equal(elements.dailyName.textContent,'17B · Test')
@@ -85,4 +85,35 @@ test('contest card starts immediately and falls back to Codeforces on static hos
   assert.equal(calls.length,ok?1:2)
   assert.match(elements.nextContest.innerHTML,/Upcoming/)
  }
+})
+test('English catalog excludes unknown statements and Cyrillic titles, including cached results',async()=>{
+ const problems=[{contestId:4,index:'A',name:'Watermelon',tags:[]},
+  {contestId:71,index:'A',name:'Слишком длинные слова',tags:[]},
+  {contestId:999999,index:'A',name:'A+B',tags:[]}]
+ const context={catalog:null,catalogSource:async()=>({problems}),$:()=>({})}
+ const list=await vm.runInNewContext(read('english')+'\nlet pendingCatalog;\n'+
+  src.slice(src.indexOf('async function getCatalog'),src.indexOf('function dailyChoice'))+';getCatalog()',context)
+ assert.deepEqual(list.map(p=>p.name),['Watermelon'])
+})
+test('replace an unfinished Russian daily on sync, retain a completed one',async()=>{
+ const today='2026-12-17'
+ const saved={date:today,id:'1769C1',name:'Подкрутка I',rating:1500}
+ const elements={dailyName:{},dailyAction:{}}
+ const context={today,handle:'demo',verifiedDay:'',readChallenges:()=>[saved],challengeSlot:()=>'history',
+  showStreak(){},dailyMessage(){},store:{},dailyLevel:'auto',data:{subs:[]},solvedRows:()=>[],
+  getCatalog:async()=>[{contestId:4,index:'A',name:'Watermelon',rating:800,type:'PROGRAMMING'}],
+  levels:['Easy'],difficulty:()=>0,$:id=>elements[id],wall:t=>t,key:()=>today}
+ const run=vm.runInNewContext(read('english')+'\n'+src.slice(src.indexOf('function hasEnglishStatement'),src.indexOf('function challengeSlot'))+
+  src.slice(src.indexOf('function reconcileChallenges'),src.indexOf('function showStreak'))+
+  src.slice(src.indexOf('async function dailyProblem'),src.indexOf('async function loadSuggestions'))+';dailyProblem',context)
+ await run()
+ assert.equal(elements.dailyName.textContent,undefined)
+ vm.runInNewContext("verifiedDay='demo:'+today",context)
+ await run()
+ assert.equal(elements.dailyName.textContent,'4A · Watermelon')
+ assert.match(elements.dailyAction.innerHTML,/4\/A\?locale=en/)
+ context.data.subs=[{problem:{contestId:1769,index:'C1'},verdict:'OK',creationTimeSeconds:1}]
+ await run()
+ assert.equal(elements.dailyName.textContent,'1769C1 · Подкрутка I')
+ assert.match(elements.dailyAction.innerHTML,/Solved today/)
 })
