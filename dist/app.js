@@ -1,8 +1,22 @@
 const $=id=>document.getElementById(id), store=localStorage
-let handle=store.activeHandle||defaults.handle
-const prefs=name=>'preferences:'+name.toLowerCase()
-const standardLimits=defaults.limits||[800,1100,1500]
-let {goals,timezone,dailyLevel='auto',limits=standardLimits}=JSON.parse(store[prefs(handle)]||'null')||defaults
+const lc=store.platform==='leetcode'
+const platform=lc?'LeetCode':'Codeforces'
+for(const id of ['codeforces','leetcode']){
+ $(id).setAttribute('aria-pressed',String(id===platform.toLowerCase()))
+ $(id).onclick=()=>{
+  if(id===platform.toLowerCase())return
+  store.platform=id
+  location.reload()
+ }
+}
+if(lc)setupLeetCode()
+const scope=lc?'leetcode:':''
+const leetKey=name=>'leetcode:snapshot:'+name.toLowerCase()
+const snapshotKey=()=>lc?leetKey(handle):'snapshot'
+let handle=store[scope+'activeHandle']||(lc&&defaults.leetcodeHandle)||defaults.handle
+const prefs=name=>scope+'preferences:'+name.toLowerCase()
+const standardLimits=lc?[1,2,3]:defaults.limits||[800,1100,1500]
+let {goals,timezone,dailyLevel='auto',limits=standardLimits}=JSON.parse(store[prefs(handle)]||'null')||{...defaults,limits:standardLimits}
 const day=86400000, key=t=>new Date(t).toISOString().slice(0,10)
 function wall(t){
  return t+(timezone==='local'?-new Date(t).getTimezoneOffset()*60000:19800000)
@@ -11,7 +25,7 @@ const currentDay=()=>key(wall(Date.now()))
 const stamp=d=>Date.parse(d+'T00:00Z')
 const label=(d,opts={month:'short',day:'numeric',year:'numeric'})=>new Date(stamp(d)).toLocaleDateString('en-US',{...opts,timeZone:'UTC'})
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-let data=JSON.parse(store.snapshot||'null')
+let data=JSON.parse(store[snapshotKey()]||'null')
 if(data?.user.handle.toLowerCase()!==handle.toLowerCase())data=null
 let logStart=""
 let today=currentDay(),selected='',days={},solved=new Set(),limit=7
@@ -48,7 +62,7 @@ function avatar(user){
  if(photo.dataset.source===url)return
  photo.dataset.source=url
  photo.hidden=true
- if(!/^https:\/\/(userpic\.codeforces\.org|codeforces\.com)\//.test(url))return
+ if(!/^https:\/\/(userpic\.codeforces\.org|codeforces\.com|assets\.leetcode\.com)\//.test(url))return
  photo.onload=()=>{photo.hidden=false}
  photo.onerror=()=>{photo.hidden=true}
  photo.src=url
@@ -58,7 +72,7 @@ function renderProfile(user){
  let streak=0
  for(let t=stamp(today)-(days[today]?0:day);days[key(t)];t-=day)streak++
  $('bio').textContent=[[user.firstName,user.lastName].filter(Boolean).join(' '),user.city,user.country].filter(Boolean).join(' · ')
- $('stats').innerHTML=[[solved.size,'Solved'],[days[today]?.length||0,'Today'],[streak+'d','Streak'],[user.rating||'Unrated',user.rank||'Rating']].map(([n,l])=>'<div><b>'+esc(n)+'</b>'+esc(l)+'</div>').join('')
+ $('stats').innerHTML=[[user.total??solved.size,'Solved'],[days[today]?.length||0,'Today'],[streak+'d','Streak'],[user.rating||'Unrated',user.rank||'Rating']].map(([n,l])=>'<div><b>'+esc(n)+'</b>'+esc(l)+'</div>').join('')
 }
 function render(){
  if(!data)avatar()
@@ -66,7 +80,7 @@ function render(){
  today=currentDay()
  $('date').max=$('plan').max=today
  $('handle').textContent=handle
- $('handle').href='https://codeforces.com/profile/'+encodeURIComponent(handle)
+ $('handle').href=(lc?'https://leetcode.com/u/':'https://codeforces.com/profile/')+encodeURIComponent(handle)
  days={};solved.clear()
  if(data){
  const {user,subs}=data
@@ -138,7 +152,7 @@ function chart(){
  b.onclick=()=>choose(d,true)
  best=Math.max(best,count);total+=count;if(count)active++
  }
- $('summary').innerHTML=data?[[total,'Solved'],[active,'Active days'],[best,'Best day']].map(([value,name])=>'<span><b>'+value+'</b>'+name+'</span>').join(''):'Waiting for Codeforces'
+ $('summary').innerHTML=data?[[total,'Solved'],[active,'Active days'],[best,'Best day']].map(([value,name])=>'<span><b>'+value+'</b>'+name+'</span>').join(''):'Waiting for '+platform
  $('scroll').scrollLeft=previousScroll??$('scroll').scrollWidth
 }
 function choose(d,scroll){
@@ -150,6 +164,7 @@ function choose(d,scroll){
 $('period').onchange=chart
 $('plan').onchange=$('date').onchange=e=>{if(e.target.validity.valid)choose(e.target.value)}
 function link(p){
+ if(p.slug)return '<a target="_blank" rel="noopener" href="https://leetcode.com/problems/'+encodeURIComponent(p.slug)+'/">'+esc(p.id)+' · '+esc(p.name)+'</a>'
  let path=p.id.replace(/^(\d+)/,'$1/')
  return '<a target="_blank" rel="noopener" href="https://codeforces.com/problemset/problem/'+encodeURI(path)+'?locale=en">'+esc(p.id)+(p.name?' · '+esc(p.name):'')+'</a>'
 }
@@ -195,7 +210,7 @@ function breakdown(items){
 }
 function ratingBadge(p){
  const level=levels[difficulty(p.rating)]||'Other'
- return '<em class="'+level+'" title="'+level+'">'+(p.rating||'Unrated')+'</em>'
+ return '<em class="'+level+'" title="'+level+'">'+(lc?level:p.rating||'Unrated')+'</em>'
 }
 function week(d){
  const end=stamp(d)+(6-(new Date(stamp(d)).getUTCDay()+6)%7)*day
@@ -248,7 +263,7 @@ function list(){
   const goal=goals[i],n=counts[i]
   const row=document.createElement('div')
   row.className='item'
-  row.innerHTML='<em class="'+level+'">'+level+'</em><small>'+ranges[i]+'</small><b class="'+(goal&&n>=goal?'met':'')+'">'+n+(goal?' / '+goal:'')+'</b>'
+  row.innerHTML='<em class="'+level+'">'+level+'</em><small>'+(lc?'':ranges[i])+'</small><b class="'+(goal&&n>=goal?'met':'')+'">'+n+(goal?' / '+goal:'')+'</b>'
   if(goal){
    const progress=document.createElement('span')
    progress.className='track'
@@ -257,7 +272,7 @@ function list(){
   }
   $('tasks').append(row)
  })
- $('excluded').textContent=excluded?excluded+' of '+items.length+' solves outside the rating ranges or unrated.':''
+ $('excluded').textContent=excluded?excluded+(lc?' solves without difficulty data.':' of '+items.length+' solves outside the rating ranges or unrated.'):''
 }
 setInterval(()=>{
  if(currentDay()!==today){
@@ -331,7 +346,7 @@ $('limits').oninput=previewLimits
 $('restore').onclick=()=>fillLimits(standardLimits)
 $('editGoals').onclick=()=>{
  $('settings').onclick()
- cutoffs[0].focus()
+ ;(lc?inputs:cutoffs)[0].focus()
 }
 $('settings').onclick=()=>{
  $('range').value=view.range
@@ -351,7 +366,7 @@ $('settings').onclick=()=>{
 $('username').onchange=()=>{
  const saved=JSON.parse(store[prefs($('username').value)]||'null')||defaults
  if(saved){
-  fillLimits(saved.limits||standardLimits)
+  fillLimits(lc?standardLimits:saved.limits||standardLimits)
   inputs.forEach((field,i)=>field.value=saved.goals[i])
   $('dailyLevel').value=saved.dailyLevel||'auto'
   $('timezone').value=saved.timezone
@@ -370,9 +385,9 @@ $('options').onsubmit=e=>{
  e.preventDefault()
  const next=inputs.map(field=>field.valueAsNumber)
  if(!next.some(Boolean))return $('error').textContent='Choose at least one daily problem.'
- const nextLimits=cutoffs.map(field=>field.valueAsNumber)
+ const nextLimits=lc?standardLimits:cutoffs.map(field=>field.valueAsNumber)
  if(!validLimits(nextLimits)){
-  cutoffs[0].focus()
+  ;(lc?inputs:cutoffs)[0].focus()
   return $('error').textContent='Easy must start below Medium, and Medium below Hard.'
  }
  const changes={name:$('username').value,goals:next,limits:nextLimits,dailyLevel:$('dailyLevel').value,timezone:$('timezone').value,
@@ -389,7 +404,7 @@ function saveOptions(changes){
   view=changes.display;store.display=JSON.stringify(view);applyView()
  }
  store[prefs(handle)]=JSON.stringify({goals,timezone,limits,dailyLevel})
- store.activeHandle=handle
+ store[scope+'activeHandle']=handle
  selected=logStart='';limit=7;$('daily').scrollTop=0
  dialog.close()
  window.refreshContestView?.()
@@ -403,16 +418,17 @@ async function sync(changes){
  try{
  // Check new handles before switching. On startup only submissions gate the daily pick.
  const profile=()=>api('user.info?handles='+encodeURIComponent(name)).then(rows=>rows[0])
- const user=changes?await profile():data?.user||{handle:name}
+ const result=lc?await leetProfile(name):null
+ const user=lc?result.user:changes?await profile():data?.user||{handle:name}
  if(id!==request)return
- const history=await api('user.status?handle='+encodeURIComponent(name))
+ const history=lc?result.history:await api('user.status?handle='+encodeURIComponent(name))
  if(id!==request)return
  const subs=history.filter(s=>s.verdict==='OK').map(({problem,creationTimeSeconds,verdict})=>({problem,creationTimeSeconds,verdict}))
  handle=user.handle
  if(changes)saveOptions(changes)
  verifiedDay=handle+':'+currentDay()
- data={user,subs,retries:retryRows(history),time:Date.now()};render()
- if(!changes){
+ data={user,subs,failures:result?.failures,retries:retryRows(history),time:Date.now()};render()
+ if(!lc&&!changes){
   // Give an uncached daily catalog the next API slot before refreshing the avatar.
   Promise.resolve(pendingCatalog).catch(()=>{}).then(()=>{
    if(id===request)return profile()
@@ -420,11 +436,11 @@ async function sync(changes){
    if(!fresh||id!==request)return
    data.user=fresh
    renderProfile(fresh)
-   try{store.snapshot=JSON.stringify(data)}catch{}
+   try{store[snapshotKey()]=JSON.stringify(data)}catch{}
   }).catch(()=>{})
  }
  $('status').textContent='Synced '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
- try{store.snapshot=JSON.stringify(data)}catch{}
+ try{store[snapshotKey()]=JSON.stringify(data)}catch{}
  }catch{
  if(id!==request)return
  if(changes){
@@ -433,7 +449,7 @@ async function sync(changes){
  }else{
   $('status').textContent=data?'Cached '+label(key(wall(data.time))):'Sync failed'
   if(verifiedDay!==handle+':'+today)dailyMessage('Sync to check your solve history.',true)
-  if(!data)$('daily').textContent='Codeforces unavailable. Try refreshing.'
+  if(!data)$('daily').textContent=platform+' unavailable. Try refreshing.'
  }
  }finally{if(id===request)$('refresh').disabled=$('save').disabled=false}
 }
@@ -510,6 +526,7 @@ function csvCell(value){
 $('export').onclick=()=>{
  const rows=[['Date','Problem ID','Name','Rating','Difficulty','Topics','Failed attempts','Last failure'],...matches.map(p=>
   [p.date,p.id,p.name,p.rating,levels[difficulty(p.rating)]||'Other',(p.tags||[]).join(', '),p.count,p.verdict])]
+ if(lc)for(const row of rows)row.splice(3,1)
  const csv=rows.map(row=>row.map(csvCell).join(',')).join('\r\n')
  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}))
  const a=document.createElement('a')
@@ -517,7 +534,7 @@ $('export').onclick=()=>{
  setTimeout(()=>URL.revokeObjectURL(url),10000)
 }
 // Bookmarks are independent of synced submissions and scoped to a handle.
-function savedKey(){return 'saved:'+handle.toLowerCase()}
+function savedKey(){return scope+'saved:'+handle.toLowerCase()}
 function savedProblems(){return JSON.parse(store[savedKey()]||'[]')}
 function star(p,saved){
  const on=saved.has(p.id)
@@ -532,7 +549,7 @@ function toggleSaved(e){
  if(!p)return
  const saved=savedProblems()
  const index=saved.findIndex(p=>p.id===id)
- if(index<0)saved.unshift({id,name:p.name,rating:p.rating,tags:p.tags,t:Math.floor(Date.now()/1000)})
+ if(index<0)saved.unshift({id,slug:p.slug,name:p.name,rating:p.rating,tags:p.tags,t:Math.floor(Date.now()/1000)})
  else saved.splice(index,1)
  try{store[savedKey()]=JSON.stringify(saved)}catch{return alert('Unable to save. Check browser storage.')}
  if(library.open&&$('bucket').value==='saved')return filterProblems()
@@ -562,7 +579,7 @@ function suggest(){
  const saved=new Set(savedProblems().map(p=>p.id))
  $('suggestions').innerHTML=suggestions.map(p=>'<div class="item"><div>'+link(p)+'<small>'+
   esc(p.tags.join(' · '))+'</small></div>'+ratingBadge(p)+star(p,saved)+'</div>').join('')
- $('pickStatus').textContent=suggestions.length?rangeNames(limits)[level]+' · Unsolved':'No matches. Try another range or topic.'
+ $('pickStatus').textContent=suggestions.length?(lc?levels[level]+' · No tracked solve':rangeNames(limits)[level]+' · Unsolved'):'No matches. Try another range or topic.'
  $('shuffle').disabled=size<=3
 }
 // The picker and daily challenge share one public problem catalog.
@@ -587,7 +604,7 @@ async function catalogSource(){
 async function getCatalog(){
  if(catalog)return catalog
  if(!pendingCatalog){
-  pendingCatalog=catalogSource().then(result=>{
+  pendingCatalog=(lc?leetCatalog():catalogSource()).then(result=>{
    if(!Array.isArray(result.problems))throw Error('Missing catalog')
    catalog=result.problems.filter(hasEnglishStatement)
    const tags=[...new Set(catalog.flatMap(p=>p.tags||[]))].filter(t=>!t.startsWith('*')).sort()
@@ -598,6 +615,7 @@ async function getCatalog(){
  return pendingCatalog
 }
 function hasEnglishStatement(p){
+ if(p.slug)return true
  const id=p.id||String(p.contestId)+p.index
  return typeof englishIds!=='undefined'&&englishIds.has(id)&&!/[\p{Script=Cyrillic}]/u.test(p.name)
 }
@@ -605,7 +623,7 @@ function dailyChoice(problems,user,date,accepted,recent,previous=[],band=null){
  const names=new Set(accepted.map(p=>p.name?.trim().toLowerCase()).filter(Boolean))
  const ids=new Set(accepted.map(p=>p.contestId+p.index))
  const ratings=recent.map(p=>p.rating).filter(Number.isFinite).sort((a,b)=>a-b)
- const target=(ratings.length?ratings[Math.floor(ratings.length/2)]:800)+100
+ const target=problems[0]?.slug?(ratings[Math.floor(ratings.length/2)]||2):(ratings.length?ratings[Math.floor(ratings.length/2)]:800)+100
  const available=problems.filter(p=>(!band||(p.rating>=band[0]&&p.rating<band[1]))&&p.type==='PROGRAMMING'&&p.contestId&&p.rating&&
   !p.tags?.includes('*special')&&!ids.has(p.contestId+p.index)&&!names.has(p.name.trim().toLowerCase()))
  if(!available.length)return null
@@ -616,7 +634,7 @@ function dailyChoice(problems,user,date,accepted,recent,previous=[],band=null){
  let seed=2166136261
  for(const c of user.toLowerCase()+date)seed=Math.imul(seed^c.charCodeAt(0),16777619)
  const p=picks[(seed>>>0)%picks.length]
- return {name:p.name,rating:p.rating,id:p.contestId+p.index,date}
+ return {slug:p.slug,name:p.name,rating:p.rating,id:p.contestId+p.index,date}
 }
 let verifiedDay='',challengeRequest=0
 function challengeStats(records,date){
@@ -631,7 +649,7 @@ function challengeStats(records,date){
  for(let t=stamp(date)-(dates.has(date)?0:day);dates.has(key(t));t-=day)current++
  return {current,best,onTime:dates.size}
 }
-function challengeSlot(){return 'challenge:'+handle.toLowerCase()}
+function challengeSlot(){return scope+'challenge:'+handle.toLowerCase()}
 function readChallenges(){return JSON.parse(store[challengeSlot()]||'[]')}
 function reconcileChallenges(records,submissions){
  const first=new Map()
@@ -661,7 +679,7 @@ function showHistory(){
  const rows=records.filter(p=>filter==='all'||(filter==='solved'?!!p.solvedOn:!p.solvedOn))
  $('historyList').innerHTML=rows.map(p=>{
   const status=p.solvedOn===p.date?'Solved on time':p.solvedOn?'Solved '+label(p.solvedOn):p.date===today?'Open':'Missed'
-  return '<div class="item"><div><small>'+label(p.date)+' · '+p.rating+'</small>'+link(p)+'</div><span class="'+(p.solvedOn?'success':'')+'">'+status+'</span></div>'
+  return '<div class="item"><div><small>'+label(p.date)+' · '+(p.slug?levels[p.rating-1]:p.rating)+'</small>'+link(p)+'</div><span class="'+(p.solvedOn?'success':'')+'">'+status+'</span></div>'
  }).join('')||'<p>No challenges to show yet.</p>'
 }
 $('historyButton').onclick=()=>{
@@ -724,18 +742,19 @@ async function dailyProblem(){
 function showDaily(pick,completed,checking=false){
  $('dailyName').textContent=pick.id+' · '+pick.name
  const level=levels[difficulty(pick.rating)]||'Other'
- $('dailyAction').innerHTML='<em class="'+level+'">'+level+' · '+pick.rating+'</em>'+
-  (completed?'<b>✓ Solved today</b>':'<a target="_blank" rel="noopener" href="https://codeforces.com/problemset/problem/'+encodeURI(pick.id.replace(/^(\d+)/,'$1/'))+'?locale=en">'+(checking?'Open · checking status…':'Solve on Codeforces')+'</a>')
+ const url=pick.slug?'https://leetcode.com/problems/'+encodeURIComponent(pick.slug)+'/':'https://codeforces.com/problemset/problem/'+encodeURI(pick.id.replace(/^(\d+)/,'$1/'))+'?locale=en'
+ $('dailyAction').innerHTML='<em class="'+level+'">'+level+(pick.slug?'':' · '+pick.rating)+'</em>'+
+  (completed?'<b>✓ Solved today</b>':'<a target="_blank" rel="noopener" href="'+url+'">'+(checking?'Open · checking status…':pick.slug?'Solve on LeetCode':'Solve on Codeforces')+'</a>')
 }
 
 async function loadSuggestions(topic=''){
  if(!catalog){
-  $('pickStatus').textContent='Loading Codeforces problems…'
+  $('pickStatus').textContent='Loading '+platform+' problems…'
   $('shuffle').disabled=$('pickLevel').disabled=$('pickTag').disabled=true
   try{
    await getCatalog()
   }catch{
-   $('pickStatus').textContent='Codeforces unavailable. Try again in a moment.'
+   $('pickStatus').textContent=platform+' unavailable. Try again in a moment.'
    $('shuffle').textContent='Retry'
    return
   }finally{

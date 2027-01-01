@@ -1,8 +1,18 @@
 # Forceboard
 
-[Open Forceboard](https://forceboard.vercel.app) to track your Codeforces solves, streak and daily practice goals. No sign-in, API key or installation required.
+[Open Forceboard](https://forceboard.vercel.app) to track your Codeforces and LeetCode solves, streak and daily practice goals. No sign-in, API key or installation required.
 
-## Use your own profile
+## Switch platforms
+
+Choose **Codeforces** or **LeetCode** in the header, then use **Settings** to change the active username. Forceboard remembers your choice. Each platform has separate profiles, goals, time zones, saved problems and challenges. Theme and display settings are shared.
+
+LeetCode uses its own Easy, Medium and Hard labels. Adaptive picks target the median tracked difficulty, starting at Medium. Recommendations exclude premium problems and known solves. Contests include Weekly and Biweekly filters.
+
+**History coverage** — LeetCode provides lifetime totals and up to 20 recent accepted submissions plus 20 recent attempts per sync. Forceboard merges them in this browser, counting each problem on its earliest observed acceptance. Gaps between syncs and older solves can affect charts, streaks, retries, exports and suggestions. Clearing browser storage removes accumulated history.
+
+The LeetCode endpoint sends the public username to LeetCode without account cookies. Run `node scripts/leetcode.cjs` to refresh the bundled catalog before deploying. New problems missing from the catalog still appear in the log without a difficulty until the next catalog update.
+
+## Use your own Codeforces profile
 
 1. Open **Settings** at the top of the dashboard.
 2. Replace `msaimanish` with your public Codeforces handle, without the @ or profile URL.
@@ -81,15 +91,15 @@ The selected handle, preferences and last successful profile snapshot live in br
 
 ## Run locally
 
-Clone the repository and serve the static files with Python 3.
+Use Node.js 20 or newer to serve the dashboard and both API routes.
 
 ```sh
 git clone https://github.com/msaimanish/forceboard.git
 cd forceboard
-python3 -m http.server 8080 --directory dist
+node scripts/serve.cjs
 ```
 
-Open [localhost:8080](http://localhost:8080). No build step or dependencies are required.
+Open [127.0.0.1:8080](http://127.0.0.1:8080). No build step or dependencies are required.
 
 ## Deploy your own copy
 
@@ -98,13 +108,14 @@ Fork the repository, then edit [dist/config.js](dist/config.js) to choose the de
 ```js
 window.defaults = {
   handle: 'your_handle',
+  leetcodeHandle: 'your_leetcode_username',
   goals: [2, 2, 1], // Easy, Medium, Hard
   limits: [800, 1100, 1500], // Minimum ratings
   timezone: 'local' // or 'Asia/Kolkata'
 }
 ```
 
-Import your fork into Vercel, select **Other** as the framework, set **Root Directory** to `dist`, leave the build command empty and deploy. Any static host can serve the same directory. Test new defaults in a fresh browser profile because saved preferences take priority.
+Import your fork into Vercel, select **Other** as the framework, set **Root Directory** to `dist`, leave the build command empty and deploy. Static-only hosts support Codeforces. LeetCode requires the included API function. Test new defaults in a fresh browser profile because saved preferences take priority.
 
 ## License
 

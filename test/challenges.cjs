@@ -75,7 +75,7 @@ test('public catalog cache skips the network until stale and survives storage de
 test('contest card starts immediately and falls back to Codeforces on static hosts',async()=>{
  for(const ok of [true,false]){
   const calls=[],elements={},row={name:'Upcoming',id:1,startTimeSeconds:Date.now()/1000+600,durationSeconds:3600,phase:'BEFORE'}
-  const context={window:{},document:{addEventListener(){}},store:{},setInterval(){},AbortSignal,
+  const context={lc:false,scope:'',platform:'Codeforces',window:{},document:{addEventListener(){}},store:{},setInterval(){},AbortSignal,
    timezone:'local',esc:x=>x,$:id=>elements[id]??={},
    fetch:async url=>{calls.push(url);return {ok,json:async()=>[row]}},
    api:async path=>{calls.push(path);return [row]}}
@@ -90,7 +90,7 @@ test('English catalog excludes unknown statements and Cyrillic titles, including
  const problems=[{contestId:4,index:'A',name:'Watermelon',tags:[]},
   {contestId:71,index:'A',name:'Слишком длинные слова',tags:[]},
   {contestId:999999,index:'A',name:'A+B',tags:[]}]
- const context={catalog:null,catalogSource:async()=>({problems}),$:()=>({})}
+ const context={lc:false,catalog:null,catalogSource:async()=>({problems}),$:()=>({})}
  const list=await vm.runInNewContext(read('english')+'\nlet pendingCatalog;\n'+
   src.slice(src.indexOf('async function getCatalog'),src.indexOf('function dailyChoice'))+';getCatalog()',context)
  assert.deepEqual(list.map(p=>p.name),['Watermelon'])

@@ -2,11 +2,12 @@
 function availableContests(entries,now,division=''){
  return entries.filter(c=>['BEFORE','CODING'].includes(c.phase)&&
   (c.startTimeSeconds+c.durationSeconds)*1000>now&&
-  (!division||new RegExp('div[.]?\\s*'+division+'\\b','i').test(c.name)))
+  (!division||(c.leetcode?c.name.toLowerCase().startsWith(division+' '):new RegExp('div[.]?\\s*'+division+'\\b','i').test(c.name))))
   .sort((a,b)=>a.startTimeSeconds-b.startTimeSeconds||a.id-b.id)
 }
 // Link to registration on the schedule, since contest rooms can open a problem.
 function contestUrl(c){
+ if(c.leetcode)return 'https://leetcode.com/contest/'+encodeURIComponent(c.id)+'/'
  const name=encodeURIComponent(c.name.trim()).replace(/[-!'()*]/g,ch=>'%'+ch.charCodeAt(0).toString(16).toUpperCase())
  return 'https://codeforces.com/contests#:~:text='+name
 }
@@ -14,10 +15,10 @@ function contestCalendar(c,now){
  const utc=ms=>new Date(ms).toISOString().replace(/[-:]/g,'').replace(/\.\d+Z/,'Z')
  const title=c.name.replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/[,;]/g,'\\$&')
  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Forceboard//Contests//EN',
-  'BEGIN:VEVENT','UID:cf-'+c.id+'@forceboard.vercel.app','DTSTAMP:'+utc(now),
+  'BEGIN:VEVENT','UID:'+(c.leetcode?'lc-':'cf-')+c.id+'@forceboard.vercel.app','DTSTAMP:'+utc(now),
   'DTSTART:'+utc(c.startTimeSeconds*1000),'DTEND:'+utc((c.startTimeSeconds+c.durationSeconds)*1000),
   'SUMMARY:'+title,'URL:'+contestUrl(c),
-  'BEGIN:VALARM','TRIGGER:-PT15M','ACTION:DISPLAY','DESCRIPTION:Codeforces contest starts in 15 minutes',
+  'BEGIN:VALARM','TRIGGER:-PT15M','ACTION:DISPLAY','DESCRIPTION:'+(c.leetcode?'LeetCode':'Codeforces')+' contest starts in 15 minutes',
   'END:VALARM','END:VEVENT','END:VCALENDAR']
  const enc=new TextEncoder()
  return lines.map(line=>{
@@ -31,7 +32,7 @@ function contestCalendar(c,now){
  }).join('\r\n')+'\r\n'
 }
 ;(()=>{
- const cache=JSON.parse(store.contestCache||'null')
+ const cache=JSON.parse(store[scope+'contestCache']||'null')
  let entries=cache?.entries||[],fetched=cache?.time||0,loading=false,failed=false
  const dialog=$('schedule')
  function time(c){
@@ -48,7 +49,7 @@ function contestCalendar(c,now){
   return (live?'Ends in ':'In ')+(d?d+'d ':'')+(h?h+'h ':'')+(d?'':m+'m')
  }
  function title(c){
-  return '<a target="_blank" rel="noopener" title="View registration on Codeforces" href="'+contestUrl(c)+'">'+esc(c.name)+'</a>'
+  return '<a target="_blank" rel="noopener" title="View registration on '+platform+'" href="'+contestUrl(c)+'">'+esc(c.name)+'</a>'
  }
  function paint(){
   const now=Date.now(),all=availableContests(entries,now),next=all[0]
@@ -63,7 +64,7 @@ function contestCalendar(c,now){
    loading?'Updating schedule…':fetched?'Updated '+new Date(fetched).toLocaleTimeString():''
   const list=availableContests(entries,now,$('division').value)
   $('contestList').replaceChildren()
-  if(!list.length)$('contestList').textContent=next?'No contests match this division.':empty
+  if(!list.length)$('contestList').textContent=next?'No contests match this filter.':empty
   for(const c of list){
    const row=document.createElement('div')
    row.className='item'
@@ -74,7 +75,7 @@ function contestCalendar(c,now){
    button.onclick=()=>{
     const url=URL.createObjectURL(new Blob([contestCalendar(c,Date.now())],{type:'text/calendar;charset=utf-8'}))
     const a=document.createElement('a')
-    a.href=url;a.download='codeforces-'+c.id+'.ics';a.click()
+    a.href=url;a.download=platform.toLowerCase()+'-'+c.id+'.ics';a.click()
     setTimeout(()=>URL.revokeObjectURL(url),10000)
    }
    row.append(button);$('contestList').append(row)
@@ -86,17 +87,19 @@ function contestCalendar(c,now){
   try{
    let rows
    try{
-    const response=await fetch('api/schedule',{signal:AbortSignal.timeout(4000)})
+    const response=await fetch(lc?'api/leetcode?feed=contests':'api/schedule',{signal:AbortSignal.timeout(4000)})
     if(!response.ok)throw Error()
     rows=await response.json()
     if(!Array.isArray(rows))throw Error()
    }catch{
+    if(lc)throw Error()
     // Static hosts and temporary edge failures use the original API.
     rows=await api('contest.list?gym=false')
    }
+   if(lc)rows.push(...entries.filter(c=>c.startTimeSeconds*1000<=Date.now()&&!rows.some(r=>r.id===c.id)))
    entries=availableContests(rows,Date.now())
    failed=false;fetched=Date.now()
-   try{store.contestCache=JSON.stringify({entries,time:fetched})}catch{}
+   try{store[scope+'contestCache']=JSON.stringify({entries,time:fetched})}catch{}
   }catch{failed=true}
   finally{loading=false;$('reloadContests').disabled=false;paint()}
  }

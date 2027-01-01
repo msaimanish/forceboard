@@ -359,3 +359,20 @@ dialog legend{margin-bottom:10px;font-weight:700}
  #challengeStats div{font-size:12px}
  #historyList span{max-width:90px}
 }
+
+#platform{display:flex;padding:3px;background:var(--empty);border:1px solid var(--line);border-radius:12px}
+#platform button{border:0;box-shadow:none;background:transparent;color:var(--muted);height:32px;padding:0 13px;border-radius:9px}
+#platform button:hover{color:var(--accent)}
+#platform [aria-pressed=true]{color:var(--panel);background:var(--accent)}
+#coverage{line-height:1.55;margin-top:12px;font:14px/1.5 'DM Sans',sans-serif}
+@media(max-width:920px){
+ header{flex-wrap:wrap;height:auto;margin:16px 0 12px;gap:6px}
+ #platform{order:4}
+ #status{order:5;flex:1;text-align:right}
+ header strong{flex:1 0 calc(100% - 320px)}
+}
+@media(max-width:520px){
+ #platform{width:100%}
+ #platform button{flex:1}
+ #status{text-align:left}
+}
